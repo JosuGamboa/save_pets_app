@@ -1,0 +1,435 @@
+import 'dart:io';
+import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
+
+class ScannerPage extends StatefulWidget {
+  const ScannerPage({super.key});
+
+  @override
+  State<ScannerPage> createState() => _ScannerPageState();
+}
+
+class _ScannerPageState extends State<ScannerPage> {
+  File? _image;
+  bool _isAnalyzing = false;
+  bool _showResult = false;
+  String _selectedStyle = 'Corte de Verano';
+
+  // Lista de estilos disponibles
+  final List<Map<String, dynamic>> _estilos = [
+    {
+      'nombre': 'Corte de Verano',
+      'icon': Icons.wb_sunny_rounded,
+      'color': Colors.orange,
+    },
+    {
+      'nombre': 'Estilo de Gala',
+      'icon': Icons.auto_awesome_rounded,
+      'color': Colors.purple,
+    },
+    {
+      'nombre': 'Ropa de Invierno',
+      'icon': Icons.ac_unit_rounded,
+      'color': Colors.blue,
+    },
+    {
+      'nombre': 'Disfraz Fun',
+      'icon': Icons.emoji_events_rounded,
+      'color': Colors.pink,
+    },
+  ];
+
+  final ImagePicker _picker = ImagePicker();
+
+  Future<void> _pickImage(ImageSource source) async {
+    try {
+      final pickedFile = await _picker.pickImage(
+        source: source,
+        imageQuality: 85,
+      );
+      if (pickedFile != null) {
+        setState(() {
+          _image = File(pickedFile.path);
+          _showResult = false;
+        });
+      }
+    } catch (e) {
+      debugPrint("Error seleccionando imagen: $e");
+    }
+  }
+
+  void _iniciarProcesoIA() {
+    if (_image == null) return;
+
+    setState(() {
+      _isAnalyzing = true;
+      _showResult = false;
+    });
+
+    // Simulación de conexión con el backend (Hugging Face / Roboflow)
+    Future.delayed(const Duration(seconds: 4), () {
+      if (mounted) {
+        setState(() {
+          _isAnalyzing = false;
+          _showResult = true;
+        });
+      }
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: const Color(0xFFF8FAFC), // Gris muy suave moderno
+      appBar: AppBar(
+        title: const Text(
+          'IA Pet Stylist',
+          style: TextStyle(fontWeight: FontWeight.w900),
+        ),
+        centerTitle: true,
+        elevation: 0,
+        backgroundColor: Colors.white,
+        foregroundColor: const Color(0xFF1E293B),
+        actions: [
+          Padding(
+            padding: const EdgeInsets.only(right: 12.0),
+            child: Image.asset(
+              'assets/images/LOGO-FUNDACION-UNIFRANZ.png',
+              height: 35,
+            ),
+          ),
+        ],
+      ),
+      body: SingleChildScrollView(
+        physics: const BouncingScrollPhysics(),
+        padding: const EdgeInsets.all(24),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            // PASO 1: SUBIDA
+            _buildStepHeader("1", "Sube la foto de tu mascota"),
+            const SizedBox(height: 16),
+            _buildImagePickerArea(),
+
+            const SizedBox(height: 32),
+
+            // PASO 2: ESTILO
+            _buildStepHeader("2", "Selecciona el estilo deseado"),
+            const SizedBox(height: 16),
+            _buildStyleSelector(),
+
+            const SizedBox(height: 40),
+
+            // BOTÓN DE ACCIÓN
+            _buildGenerateButton(),
+
+            const SizedBox(height: 32),
+
+            // RESULTADOS
+            if (_isAnalyzing) _buildLoadingOverlay(),
+            if (_showResult) _buildResultSection(),
+
+            const SizedBox(height: 40),
+          ],
+        ),
+      ),
+    );
+  }
+
+  // --- COMPONENTES DE INTERFAZ ---
+
+  Widget _buildStepHeader(String number, String title) {
+    return Row(
+      children: [
+        Container(
+          padding: const EdgeInsets.all(8),
+          // CAMBIA BoxType por BoxShape AQUÍ 👇
+          decoration: const BoxDecoration(
+            color: Color(0xFF1976D2),
+            shape: BoxShape.circle,
+          ),
+          child: Text(
+            number,
+            style: const TextStyle(
+              color: Colors.white,
+              fontWeight: FontWeight.bold,
+              fontSize: 12,
+            ),
+          ),
+        ),
+        const SizedBox(width: 12),
+        Text(
+          title,
+          style: const TextStyle(
+            fontSize: 18,
+            fontWeight: FontWeight.bold,
+            color: Color(0xFF334155),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildImagePickerArea() {
+    return GestureDetector(
+      onTap: () => _showSourceOptions(),
+      child: Container(
+        width: double.infinity,
+        height: 250,
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(30),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withOpacity(0.05),
+              blurRadius: 20,
+              offset: const Offset(0, 10),
+            ),
+          ],
+          border: Border.all(
+            color:
+                _image != null
+                    ? Colors.blue.withOpacity(0.3)
+                    : Colors.transparent,
+            width: 2,
+          ),
+        ),
+        child:
+            _image != null
+                ? ClipRRect(
+                  borderRadius: BorderRadius.circular(28),
+                  child: Image.file(_image!, fit: BoxFit.cover),
+                )
+                : Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Icon(
+                      Icons.add_a_photo_rounded,
+                      size: 50,
+                      color: Colors.blue[200],
+                    ),
+                    const SizedBox(height: 12),
+                    const Text(
+                      "Toca para añadir una foto clara",
+                      style: TextStyle(
+                        color: Colors.grey,
+                        fontWeight: FontWeight.w500,
+                      ),
+                    ),
+                  ],
+                ),
+      ),
+    );
+  }
+
+  Widget _buildStyleSelector() {
+    return SizedBox(
+      height: 100,
+      child: ListView.builder(
+        scrollDirection: Axis.horizontal,
+        itemCount: _estilos.length,
+        itemBuilder: (context, index) {
+          final estilo = _estilos[index];
+          final isSelected = _selectedStyle == estilo['nombre'];
+          return GestureDetector(
+            onTap: () => setState(() => _selectedStyle = estilo['nombre']),
+            child: AnimatedContainer(
+              duration: const Duration(milliseconds: 250),
+              width: 90,
+              margin: const EdgeInsets.only(right: 12),
+              decoration: BoxDecoration(
+                color: isSelected ? estilo['color'] : Colors.white,
+                borderRadius: BorderRadius.circular(20),
+                boxShadow: [
+                  if (isSelected)
+                    BoxShadow(
+                      color: estilo['color'].withOpacity(0.4),
+                      blurRadius: 10,
+                      offset: const Offset(0, 4),
+                    ),
+                ],
+              ),
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Icon(
+                    estilo['icon'],
+                    color: isSelected ? Colors.white : Colors.grey[400],
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    estilo['nombre'].split(' ').last,
+                    style: TextStyle(
+                      color: isSelected ? Colors.white : Colors.grey[600],
+                      fontSize: 11,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          );
+        },
+      ),
+    );
+  }
+
+  Widget _buildGenerateButton() {
+    return Container(
+      width: double.infinity,
+      height: 60,
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(20),
+        gradient:
+            _image != null
+                ? const LinearGradient(
+                  colors: [Color(0xFF1976D2), Color(0xFF42A5F5)],
+                )
+                : null,
+      ),
+      child: ElevatedButton.icon(
+        onPressed: (_image != null && !_isAnalyzing) ? _iniciarProcesoIA : null,
+        icon: const Icon(Icons.auto_awesome_rounded),
+        label: const Text(
+          "GENERAR LOOK CON IA",
+          style: TextStyle(
+            fontSize: 16,
+            fontWeight: FontWeight.bold,
+            letterSpacing: 1,
+          ),
+        ),
+        style: ElevatedButton.styleFrom(
+          backgroundColor: Colors.transparent,
+          shadowColor: Colors.transparent,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(20),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildLoadingOverlay() {
+    return Center(
+      child: Column(
+        children: [
+          const CircularProgressIndicator(strokeWidth: 3),
+          const SizedBox(height: 16),
+          Text(
+            "La IA está trabajando...",
+            style: TextStyle(
+              color: Colors.blue[800],
+              fontWeight: FontWeight.bold,
+            ),
+          ),
+          const Text(
+            "Conectando con servidores de Hugging Face",
+            style: TextStyle(color: Colors.grey, fontSize: 12),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildResultSection() {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(30),
+        border: Border.all(color: Colors.green.withOpacity(0.3), width: 2),
+      ),
+      child: Column(
+        children: [
+          const Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(Icons.check_circle_rounded, color: Colors.green),
+              SizedBox(width: 8),
+              Text(
+                "¡Estilo Generado!",
+                style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18),
+              ),
+            ],
+          ),
+          const SizedBox(height: 20),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(20),
+            child: Image.file(
+              _image!,
+              height: 250,
+              width: double.infinity,
+              fit: BoxFit.cover,
+            ),
+          ),
+          const SizedBox(height: 16),
+          const Text(
+            "MOCK: Aquí aparecerá la imagen procesada por Stable Diffusion Inpainting.",
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              fontStyle: FontStyle.italic,
+              color: Colors.grey,
+              fontSize: 13,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _showSourceOptions() {
+    showModalBottomSheet(
+      context: context,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(30)),
+      ),
+      builder:
+          (context) => Container(
+            padding: const EdgeInsets.all(32),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Text(
+                  "¿Desde dónde quieres la foto?",
+                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+                ),
+                const SizedBox(height: 24),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                  children: [
+                    _buildSourceButton(
+                      Icons.camera_alt_rounded,
+                      "Cámara",
+                      ImageSource.camera,
+                    ),
+                    _buildSourceButton(
+                      Icons.photo_library_rounded,
+                      "Galería",
+                      ImageSource.gallery,
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+    );
+  }
+
+  Widget _buildSourceButton(IconData icon, String label, ImageSource source) {
+    return Column(
+      children: [
+        IconButton.filledTonal(
+          onPressed: () {
+            Navigator.pop(context);
+            _pickImage(source);
+          },
+          icon: Icon(icon, size: 30),
+          padding: const EdgeInsets.all(20),
+        ),
+        const SizedBox(height: 8),
+        Text(label, style: const TextStyle(fontWeight: FontWeight.w600)),
+      ],
+    );
+  }
+}

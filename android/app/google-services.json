@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "740084610790",
+    "project_id": "save-pets-ded66",
+    "storage_bucket": "save-pets-ded66.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:740084610790:android:4339bbaf663dfa1f536d27",
+        "android_client_info": {
+          "package_name": "com.example.save_pets"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDuA55PN5Kgq1wvFTRsVktZkj9mohn8Qfw"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
