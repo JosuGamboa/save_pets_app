@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 
@@ -11,6 +12,7 @@ class ScannerPage extends StatefulWidget {
 
 class _ScannerPageState extends State<ScannerPage> {
   File? _image;
+  String? _webImagePath; // para guardar la ruta en Web
   bool _isAnalyzing = false;
   bool _showResult = false;
   String _selectedStyle = 'Corte de Verano';
@@ -48,18 +50,26 @@ class _ScannerPageState extends State<ScannerPage> {
         imageQuality: 85,
       );
       if (pickedFile != null) {
-        setState(() {
-          _image = File(pickedFile.path);
-          _showResult = false;
-        });
+  setState(() {
+
+    //cambio aplicado 
+      if (kIsWeb) {
+        // En Web no se puede usar File
+        _image = null; // mantenemos la variable pero no la usamos
+        _webImagePath = pickedFile.path; // NUEVA variable tipo String
+      } else {
+        _image = File(pickedFile.path);
       }
+      _showResult = false;
+    });
+}
     } catch (e) {
       debugPrint("Error seleccionando imagen: $e");
     }
   }
 
   void _iniciarProcesoIA() {
-    if (_image == null) return;
+    if (_image == null && _webImagePath == null) return;
 
     setState(() {
       _isAnalyzing = true;
@@ -194,12 +204,16 @@ class _ScannerPageState extends State<ScannerPage> {
             width: 2,
           ),
         ),
-        child:
-            _image != null
-                ? ClipRRect(
+          child: (kIsWeb && _webImagePath != null)
+              ? ClipRRect(
                   borderRadius: BorderRadius.circular(28),
-                  child: Image.file(_image!, fit: BoxFit.cover),
+                  child: Image.network(_webImagePath!, fit: BoxFit.cover),
                 )
+              : (_image != null)
+                  ? ClipRRect(
+                      borderRadius: BorderRadius.circular(28),
+                      child: Image.file(_image!, fit: BoxFit.cover),
+                    )
                 : Column(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
@@ -288,7 +302,11 @@ class _ScannerPageState extends State<ScannerPage> {
                 : null,
       ),
       child: ElevatedButton.icon(
-        onPressed: (_image != null && !_isAnalyzing) ? _iniciarProcesoIA : null,
+        //cambio aplicado 
+        onPressed: ((_image != null || _webImagePath != null) && !_isAnalyzing)
+        ? _iniciarProcesoIA
+        : null,
+
         icon: const Icon(Icons.auto_awesome_rounded),
         label: const Text(
           "GENERAR LOOK CON IA",
@@ -356,12 +374,14 @@ class _ScannerPageState extends State<ScannerPage> {
           const SizedBox(height: 20),
           ClipRRect(
             borderRadius: BorderRadius.circular(20),
-            child: Image.file(
-              _image!,
-              height: 250,
-              width: double.infinity,
-              fit: BoxFit.cover,
-            ),
+            child: (kIsWeb && _webImagePath != null)
+            ? Image.network(_webImagePath!,
+                height: 250, width: double.infinity, fit: BoxFit.cover)
+            : (_image != null)
+                ? Image.file(_image!,
+                    height: 250, width: double.infinity, fit: BoxFit.cover)
+                : const SizedBox(),
+
           ),
           const SizedBox(height: 16),
           const Text(
