@@ -41,6 +41,15 @@ class _ScannerPageState extends State<ScannerPage> {
 
   final ImagePicker _picker = ImagePicker();
 
+  @override
+  void initState() {
+    super.initState();
+    // 🔥 LÓGICA: Abre la cámara automáticamente al cargar la pantalla
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _pickImage(ImageSource.camera);
+    });
+  }
+
   Future<void> _pickImage(ImageSource source) async {
     try {
       final pickedFile = await _picker.pickImage(
@@ -110,6 +119,14 @@ class _ScannerPageState extends State<ScannerPage> {
             _buildStepHeader("1", "Sube la foto de tu mascota"),
             const SizedBox(height: 16),
             _buildImagePickerArea(),
+            Center(
+              child: TextButton.icon(
+                onPressed: () => _pickImage(ImageSource.gallery), // Llama a la galería
+                icon: const Icon(Icons.photo_library_outlined, size: 18),
+                label: const Text("O subir desde galería"),
+                style: TextButton.styleFrom(foregroundColor: Colors.blueGrey),
+              ),
+            ),
 
             const SizedBox(height: 32),
 
@@ -280,30 +297,19 @@ class _ScannerPageState extends State<ScannerPage> {
       height: 60,
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(20),
-        gradient:
-            _image != null
-                ? const LinearGradient(
-                  colors: [Color(0xFF1976D2), Color(0xFF42A5F5)],
-                )
-                : null,
+        gradient: _image != null
+            ? const LinearGradient(colors: [Color(0xFF1976D2), Color(0xFF42A5F5)])
+            : null,
+        color: _image == null ? Colors.grey[300] : null,
       ),
       child: ElevatedButton.icon(
         onPressed: (_image != null && !_isAnalyzing) ? _iniciarProcesoIA : null,
         icon: const Icon(Icons.auto_awesome_rounded),
-        label: const Text(
-          "GENERAR LOOK CON IA",
-          style: TextStyle(
-            fontSize: 16,
-            fontWeight: FontWeight.bold,
-            letterSpacing: 1,
-          ),
-        ),
+        label: const Text("GENERAR LOOK CON IA"),
         style: ElevatedButton.styleFrom(
           backgroundColor: Colors.transparent,
           shadowColor: Colors.transparent,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(20),
-          ),
+          foregroundColor: Colors.white,
         ),
       ),
     );

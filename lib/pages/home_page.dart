@@ -127,7 +127,7 @@ class HomePage extends StatelessWidget {
                               ),
                               const SizedBox(height: 12),
                               const Text(
-                                'Resuelve dudas de\ntu mascota 24/7',
+                                'Resuelve dudas de\ntu mascota 25/8',
                                 style: TextStyle(
                                   color: Colors.white,
                                   fontSize: 20,
