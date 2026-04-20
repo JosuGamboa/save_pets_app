@@ -1,12 +1,11 @@
-import 'dart:convert'; // 🔥 NUEVO: Para procesar el mensaje de Python
-import 'dart:typed_data'; // 🔥 NUEVO: Para manejar los bytes de la imagen Base64
+import 'dart:convert';
+import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:image_picker/image_picker.dart';
-import 'package:web_socket_channel/web_socket_channel.dart'; // El cable WebSocket
-import 'package:http/http.dart'
-    as http; // 🔥 NUEVO: El cartero que habla con Python
+import 'package:web_socket_channel/web_socket_channel.dart';
+import 'package:http/http.dart' as http;
 
 class ServiceDetailPage extends StatefulWidget {
   final Map<String, dynamic> service;
@@ -18,22 +17,17 @@ class ServiceDetailPage extends StatefulWidget {
 }
 
 class _ServiceDetailPageState extends State<ServiceDetailPage> {
-  // --- VARIABLES PARA EL SISTEMA DE RESEÑAS ---
   int _currentRating = 0;
   final TextEditingController _commentController = TextEditingController();
   late double _displayRating;
 
-  // --- NUEVAS VARIABLES: CARRITO Y CATEGORÍAS ---
   String _categoriaSeleccionada = 'Todo';
   final List<String> _categorias = ['Todo', 'Ropa', 'Accesorios', 'Juguetes'];
 
   int _cantidadCarrito = 0;
   double _totalCarrito = 0.0;
 
-  // Inicializamos el ImagePicker para usar la cámara en la ropa
   final ImagePicker _picker = ImagePicker();
-
-  // 🔥 NUEVAS VARIABLES WEBSOCKET (TIEMPO REAL)
   late WebSocketChannel _channel;
   List<Map<String, dynamic>> _productosLocal = [];
 
@@ -42,35 +36,26 @@ class _ServiceDetailPageState extends State<ServiceDetailPage> {
     super.initState();
     _displayRating = (widget.service['rating'] as num).toDouble();
 
-    // 1. Cargamos los productos iniciales estáticos a nuestra lista dinámica
     _productosLocal = List<Map<String, dynamic>>.from(
       widget.service['productos'] ?? [],
     );
 
-    // 2. 🔌 CONECTAMOS AL WEBSOCKET DE PYTHON
-    // Usando tu IP local para pruebas inalámbricas
+    // 🔌 CONECTAMOS AL WEBSOCKET
     _channel = WebSocketChannel.connect(
       Uri.parse('ws://192.168.0.8:8000/ws/productos'),
     );
 
-    // 3. 🎧 ESCUCHAMOS NUEVOS PRODUCTOS EN TIEMPO REAL
     _channel.stream.listen((mensaje) {
       final nuevoProducto = jsonDecode(mensaje);
-
-      // Solo actualizamos si seguimos en la pantalla
       if (mounted) {
         setState(() {
-          // Añadimos el nuevo producto al INICIO de la lista (índice 0)
           _productosLocal.insert(0, {
             'nombre': nuevoProducto['nombre'],
             'precio': nuevoProducto['precio'],
             'categoria': nuevoProducto['categoria'],
-            // Asignamos un ícono genérico basado en la categoría o uno por defecto
             'imagen': Icons.checkroom_rounded,
           });
         });
-
-        // Mostramos el aviso de que llegó algo nuevo
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text('¡Nuevo ingreso!: ${nuevoProducto['nombre']} 🎉'),
@@ -82,7 +67,6 @@ class _ServiceDetailPageState extends State<ServiceDetailPage> {
     });
   }
 
-  // --- FUNCIÓN: AÑADIR AL CARRITO ---
   void _agregarAlCarrito(double precio) {
     setState(() {
       _cantidadCarrito++;
@@ -98,7 +82,6 @@ class _ServiceDetailPageState extends State<ServiceDetailPage> {
     );
   }
 
-  // Función para enviar la reseña
   void _enviarResena() {
     if (_currentRating == 0) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -110,9 +93,7 @@ class _ServiceDetailPageState extends State<ServiceDetailPage> {
       );
       return;
     }
-
     FocusScope.of(context).unfocus();
-
     setState(() {
       if (_commentController.text.trim().isNotEmpty) {
         widget.service['opinions'].insert(0, _commentController.text.trim());
@@ -124,10 +105,9 @@ class _ServiceDetailPageState extends State<ServiceDetailPage> {
       _currentRating = 0;
       _commentController.clear();
     });
-
     ScaffoldMessenger.of(context).showSnackBar(
       const SnackBar(
-        content: Text('¡Gracias por calificar este servicio! 🐾'),
+        content: Text('¡Gracias por calificar! 🐾'),
         backgroundColor: Colors.green,
         behavior: SnackBarBehavior.floating,
       ),
@@ -137,7 +117,7 @@ class _ServiceDetailPageState extends State<ServiceDetailPage> {
   @override
   void dispose() {
     _commentController.dispose();
-    _channel.sink.close(); // 🔥 IMPORTANTE: Desconectar el WebSocket al salir
+    _channel.sink.close();
     super.dispose();
   }
 
@@ -146,8 +126,6 @@ class _ServiceDetailPageState extends State<ServiceDetailPage> {
     final Color mainColor = widget.service['color'] ?? const Color(0xFF1976D2);
     final IconData mainIcon = widget.service['icono'] ?? Icons.pets_rounded;
 
-    // 🔥 LÓGICA DE FILTRADO ACTUALIZADA AL TIEMPO REAL
-    // Ahora leemos de `_productosLocal` en lugar de la variable estática
     final List<Map<String, dynamic>> productosFiltrados =
         _categoriaSeleccionada == 'Todo'
             ? _productosLocal
@@ -156,10 +134,10 @@ class _ServiceDetailPageState extends State<ServiceDetailPage> {
                 .toList();
 
     return Scaffold(
-      backgroundColor: const Color(0xFFF1F5F9),
+      backgroundColor: const Color(0xFFF8FAFC), // Fondo más limpio
       appBar: AppBar(
         title: const Text(
-          'Detalles del Servicio',
+          'Detalles',
           style: TextStyle(fontWeight: FontWeight.bold),
         ),
         backgroundColor: Colors.white,
@@ -168,41 +146,47 @@ class _ServiceDetailPageState extends State<ServiceDetailPage> {
         centerTitle: true,
         actions: [
           Padding(
-            padding: const EdgeInsets.only(right: 12.0),
+            padding: const EdgeInsets.only(right: 16.0),
             child: Image.asset(
               'assets/images/LOGO-FUNDACION-UNIFRANZ.png',
-              height: 40,
+              height: 35,
             ),
           ),
         ],
       ),
       body: SingleChildScrollView(
+        physics: const BouncingScrollPhysics(),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // --- 1. CABECERA PREMIUM ---
+            // --- 1. CABECERA PREMIUM DE LA VETERINARIA/TIENDA ---
             Container(
               width: double.infinity,
+              margin: const EdgeInsets.all(16),
               padding: const EdgeInsets.all(24),
               decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: const BorderRadius.only(
-                  bottomLeft: Radius.circular(30),
-                  bottomRight: Radius.circular(30),
+                gradient: LinearGradient(
+                  colors: [mainColor, mainColor.withAlpha(200)],
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
                 ),
+                borderRadius: BorderRadius.circular(24),
                 boxShadow: [
                   BoxShadow(
-                    color: Colors.black.withAlpha(10),
-                    blurRadius: 10,
-                    offset: const Offset(0, 4),
+                    color: mainColor.withAlpha(80),
+                    blurRadius: 15,
+                    offset: const Offset(0, 8),
                   ),
                 ],
               ),
               child: Column(
                 children: [
-                  CircleAvatar(
-                    radius: 40,
-                    backgroundColor: mainColor.withAlpha(30),
+                  Container(
+                    padding: const EdgeInsets.all(16),
+                    decoration: const BoxDecoration(
+                      color: Colors.white,
+                      shape: BoxShape.circle,
+                    ),
                     child: Icon(mainIcon, size: 40, color: mainColor),
                   ),
                   const SizedBox(height: 16),
@@ -211,11 +195,11 @@ class _ServiceDetailPageState extends State<ServiceDetailPage> {
                     style: const TextStyle(
                       fontSize: 24,
                       fontWeight: FontWeight.bold,
-                      color: Color(0xFF1E293B),
+                      color: Colors.white,
                     ),
                     textAlign: TextAlign.center,
                   ),
-                  const SizedBox(height: 8),
+                  const SizedBox(height: 12),
                   Row(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
@@ -225,14 +209,14 @@ class _ServiceDetailPageState extends State<ServiceDetailPage> {
                           vertical: 6,
                         ),
                         decoration: BoxDecoration(
-                          color: Colors.orange.withAlpha(30),
+                          color: Colors.white.withAlpha(50),
                           borderRadius: BorderRadius.circular(20),
                         ),
                         child: Row(
                           children: [
                             const Icon(
                               Icons.star_rounded,
-                              color: Colors.orange,
+                              color: Colors.amber,
                               size: 20,
                             ),
                             const SizedBox(width: 4),
@@ -240,7 +224,7 @@ class _ServiceDetailPageState extends State<ServiceDetailPage> {
                               '$_displayRating',
                               style: const TextStyle(
                                 fontWeight: FontWeight.bold,
-                                color: Colors.orange,
+                                color: Colors.white,
                                 fontSize: 16,
                               ),
                             ),
@@ -249,14 +233,22 @@ class _ServiceDetailPageState extends State<ServiceDetailPage> {
                       ),
                       const SizedBox(width: 12),
                       if (widget.service['tipo'] != null)
-                        Chip(
-                          label: Text(widget.service['tipo']),
-                          backgroundColor: mainColor.withAlpha(20),
-                          labelStyle: TextStyle(
-                            color: mainColor,
-                            fontWeight: FontWeight.bold,
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 12,
+                            vertical: 6,
                           ),
-                          side: BorderSide.none,
+                          decoration: BoxDecoration(
+                            color: Colors.white.withAlpha(50),
+                            borderRadius: BorderRadius.circular(20),
+                          ),
+                          child: Text(
+                            widget.service['tipo'],
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
                         ),
                     ],
                   ),
@@ -266,13 +258,16 @@ class _ServiceDetailPageState extends State<ServiceDetailPage> {
                     children: [
                       const Icon(
                         Icons.location_on_rounded,
-                        color: Colors.grey,
+                        color: Colors.white70,
                         size: 18,
                       ),
-                      const SizedBox(width: 4),
+                      const SizedBox(width: 6),
                       Text(
                         widget.service['location'] ?? 'Ubicación no disponible',
-                        style: TextStyle(color: Colors.grey[600], fontSize: 14),
+                        style: const TextStyle(
+                          color: Colors.white70,
+                          fontSize: 14,
+                        ),
                       ),
                     ],
                   ),
@@ -280,17 +275,62 @@ class _ServiceDetailPageState extends State<ServiceDetailPage> {
               ),
             ),
 
-            // --- 1.5. CATÁLOGO DE PRODUCTOS (CON CATEGORÍAS) ---
+            // --- 2. EL CATÁLOGO Y PROBADOR VIRTUAL ---
             if (_productosLocal.isNotEmpty)
               Padding(
-                padding: const EdgeInsets.fromLTRB(24, 24, 24, 0),
+                padding: const EdgeInsets.symmetric(horizontal: 20.0),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
+                    // 🔥 BANNER INTUITIVO DEL PROBADOR VIRTUAL
+                    Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.all(16),
+                      decoration: BoxDecoration(
+                        color: Colors.orange.withAlpha(20),
+                        borderRadius: BorderRadius.circular(16),
+                        border: Border.all(color: Colors.orange.withAlpha(50)),
+                      ),
+                      child: Row(
+                        children: [
+                          const Icon(
+                            Icons.auto_awesome,
+                            color: Colors.orange,
+                            size: 32,
+                          ),
+                          const SizedBox(width: 16),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                const Text(
+                                  'Probador Virtual Mágico ✨',
+                                  style: TextStyle(
+                                    fontWeight: FontWeight.bold,
+                                    fontSize: 16,
+                                    color: Colors.orange,
+                                  ),
+                                ),
+                                const SizedBox(height: 4),
+                                Text(
+                                  '¿No sabes cómo le quedará? Toca el botón "Probar IA" en cualquier prenda y descúbrelo.',
+                                  style: TextStyle(
+                                    color: Colors.grey.shade700,
+                                    fontSize: 13,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 24),
+
                     const Text(
                       'Ropa y Accesorios',
                       style: TextStyle(
-                        fontSize: 18,
+                        fontSize: 20,
                         fontWeight: FontWeight.bold,
                         color: Color(0xFF1E293B),
                       ),
@@ -308,11 +348,10 @@ class _ServiceDetailPageState extends State<ServiceDetailPage> {
                           final isSelected =
                               _categoriaSeleccionada == categoria;
                           return GestureDetector(
-                            onTap: () {
-                              setState(() {
-                                _categoriaSeleccionada = categoria;
-                              });
-                            },
+                            onTap:
+                                () => setState(
+                                  () => _categoriaSeleccionada = categoria,
+                                ),
                             child: AnimatedContainer(
                               duration: const Duration(milliseconds: 200),
                               margin: const EdgeInsets.only(right: 12),
@@ -352,13 +391,13 @@ class _ServiceDetailPageState extends State<ServiceDetailPage> {
                     ),
                     const SizedBox(height: 20),
 
-                    // CUADRÍCULA DE PRODUCTOS
+                    // CUADRÍCULA DE PRODUCTOS REDISEÑADA
                     productosFiltrados.isEmpty
-                        ? const Padding(
-                          padding: EdgeInsets.all(20.0),
-                          child: Center(
+                        ? const Center(
+                          child: Padding(
+                            padding: EdgeInsets.all(20),
                             child: Text(
-                              'No hay productos en esta categoría 🐶',
+                              'No hay productos aquí 🐶',
                               style: TextStyle(color: Colors.grey),
                             ),
                           ),
@@ -372,32 +411,34 @@ class _ServiceDetailPageState extends State<ServiceDetailPage> {
                                 crossAxisCount: 2,
                                 crossAxisSpacing: 16,
                                 mainAxisSpacing: 16,
-                                childAspectRatio: 0.68,
+                                childAspectRatio:
+                                    0.55, // 🔥 Más alto para acomodar el nuevo botón
                               ),
                           itemCount: productosFiltrados.length,
-                          itemBuilder: (context, index) {
-                            return _buildProductoCard(
-                              productosFiltrados[index],
-                              context,
-                            );
-                          },
+                          itemBuilder:
+                              (context, index) => _buildProductoCard(
+                                productosFiltrados[index],
+                                context,
+                                mainColor,
+                              ),
                         ),
                   ],
                 ),
               ),
 
-            // --- 2. DEJA TU OPINIÓN ---
+            // --- 3. SECCIÓN DE RESEÑAS Y OPINIONES ---
+            // (El resto del código de reseñas se mantiene igual, pero con márgenes limpios)
+            const SizedBox(height: 16),
             Padding(
-              padding: const EdgeInsets.fromLTRB(24, 24, 24, 0),
+              padding: const EdgeInsets.symmetric(horizontal: 20.0),
               child: Container(
                 padding: const EdgeInsets.all(20),
                 decoration: BoxDecoration(
                   color: Colors.white,
                   borderRadius: BorderRadius.circular(20),
-                  border: Border.all(
-                    color: Colors.blue.withAlpha(50),
-                    width: 2,
-                  ),
+                  boxShadow: [
+                    BoxShadow(color: Colors.black.withAlpha(5), blurRadius: 10),
+                  ],
                 ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -407,7 +448,6 @@ class _ServiceDetailPageState extends State<ServiceDetailPage> {
                       style: TextStyle(
                         fontSize: 16,
                         fontWeight: FontWeight.bold,
-                        color: Color(0xFF1E293B),
                       ),
                     ),
                     const SizedBox(height: 12),
@@ -415,11 +455,8 @@ class _ServiceDetailPageState extends State<ServiceDetailPage> {
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: List.generate(5, (index) {
                         return GestureDetector(
-                          onTap: () {
-                            setState(() {
-                              _currentRating = index + 1;
-                            });
-                          },
+                          onTap:
+                              () => setState(() => _currentRating = index + 1),
                           child: Padding(
                             padding: const EdgeInsets.symmetric(
                               horizontal: 4.0,
@@ -443,20 +480,14 @@ class _ServiceDetailPageState extends State<ServiceDetailPage> {
                     TextField(
                       controller: _commentController,
                       maxLines: 2,
-                      textCapitalization: TextCapitalization.sentences,
                       decoration: InputDecoration(
                         hintText: 'Escribe un comentario (Opcional)...',
-                        hintStyle: TextStyle(
-                          color: Colors.grey[400],
-                          fontSize: 14,
-                        ),
                         filled: true,
                         fillColor: const Color(0xFFF8FAFC),
                         border: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(12),
                           borderSide: BorderSide.none,
                         ),
-                        contentPadding: const EdgeInsets.all(16),
                       ),
                     ),
                     const SizedBox(height: 16),
@@ -465,13 +496,12 @@ class _ServiceDetailPageState extends State<ServiceDetailPage> {
                       child: ElevatedButton(
                         onPressed: _enviarResena,
                         style: ElevatedButton.styleFrom(
-                          backgroundColor: const Color(0xFF1976D2),
+                          backgroundColor: mainColor,
                           foregroundColor: Colors.white,
                           padding: const EdgeInsets.symmetric(vertical: 14),
                           shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(12),
                           ),
-                          elevation: 0,
                         ),
                         child: const Text(
                           'Enviar Calificación',
@@ -484,19 +514,15 @@ class _ServiceDetailPageState extends State<ServiceDetailPage> {
               ),
             ),
 
-            // --- 3. OPINIONES EXISTENTES ---
+            // OPINIONES EXISTENTES
             Padding(
-              padding: const EdgeInsets.all(24.0),
+              padding: const EdgeInsets.all(20.0),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   const Text(
                     'Reseñas de Clientes',
-                    style: TextStyle(
-                      fontSize: 18,
-                      fontWeight: FontWeight.bold,
-                      color: Color(0xFF1E293B),
-                    ),
+                    style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
                   ),
                   const SizedBox(height: 16),
                   ...widget.service['opinions']
@@ -513,9 +539,9 @@ class _ServiceDetailPageState extends State<ServiceDetailPage> {
                           child: Row(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              const Icon(
+                              Icon(
                                 Icons.format_quote_rounded,
-                                color: Colors.grey,
+                                color: mainColor.withAlpha(100),
                                 size: 24,
                               ),
                               const SizedBox(width: 12),
@@ -524,7 +550,6 @@ class _ServiceDetailPageState extends State<ServiceDetailPage> {
                                   opinion,
                                   style: TextStyle(
                                     color: Colors.grey[800],
-                                    fontSize: 15,
                                     fontStyle: FontStyle.italic,
                                     height: 1.4,
                                   ),
@@ -538,85 +563,65 @@ class _ServiceDetailPageState extends State<ServiceDetailPage> {
                 ],
               ),
             ),
+            const SizedBox(height: 40),
           ],
         ),
       ),
 
-      // --- 4. BOTONERA INFERIOR (CARRITO + MAPA) ---
+      // --- BOTONERA INFERIOR ---
       bottomNavigationBar: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
           if (_cantidadCarrito > 0)
-            GestureDetector(
-              onTap: () {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(
-                    content: Text('Abriendo pasarela de pago... 💳'),
-                  ),
-                );
-              },
-              child: AnimatedContainer(
-                duration: const Duration(milliseconds: 300),
-                margin: const EdgeInsets.fromLTRB(24, 16, 24, 0),
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 20,
-                  vertical: 16,
-                ),
-                decoration: BoxDecoration(
-                  color: const Color(0xFF1E293B),
-                  borderRadius: BorderRadius.circular(16),
-                  boxShadow: [
-                    BoxShadow(
-                      color: Colors.black.withAlpha(30),
-                      blurRadius: 10,
-                      offset: const Offset(0, 4),
+            Container(
+              margin: const EdgeInsets.fromLTRB(20, 10, 20, 0),
+              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+              decoration: BoxDecoration(
+                color: const Color(0xFF1E293B),
+                borderRadius: BorderRadius.circular(16),
+              ),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 4,
                     ),
-                  ],
-                ),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 10,
-                        vertical: 4,
-                      ),
-                      decoration: BoxDecoration(
-                        color: Colors.white.withAlpha(40),
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                      child: Text(
-                        '$_cantidadCarrito',
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontWeight: FontWeight.bold,
-                          fontSize: 16,
-                        ),
-                      ),
+                    decoration: BoxDecoration(
+                      color: Colors.white.withAlpha(40),
+                      borderRadius: BorderRadius.circular(8),
                     ),
-                    const Text(
-                      'Ver Carrito',
-                      style: TextStyle(
-                        color: Colors.white,
-                        fontWeight: FontWeight.bold,
-                        fontSize: 16,
-                      ),
-                    ),
-                    Text(
-                      'Bs. ${_totalCarrito.toStringAsFixed(2)}',
+                    child: Text(
+                      '$_cantidadCarrito',
                       style: const TextStyle(
                         color: Colors.white,
                         fontWeight: FontWeight.bold,
                         fontSize: 16,
                       ),
                     ),
-                  ],
-                ),
+                  ),
+                  const Text(
+                    'Ver Carrito',
+                    style: TextStyle(
+                      color: Colors.white,
+                      fontWeight: FontWeight.bold,
+                      fontSize: 16,
+                    ),
+                  ),
+                  Text(
+                    'Bs. ${_totalCarrito.toStringAsFixed(2)}',
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontWeight: FontWeight.bold,
+                      fontSize: 16,
+                    ),
+                  ),
+                ],
               ),
             ),
           Container(
-            padding: const EdgeInsets.all(24),
-            decoration: const BoxDecoration(color: Colors.transparent),
+            padding: const EdgeInsets.all(20),
             child: ElevatedButton.icon(
               onPressed: () => _showMap(context, mainColor),
               icon: const Icon(Icons.map_rounded),
@@ -625,13 +630,12 @@ class _ServiceDetailPageState extends State<ServiceDetailPage> {
                 style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
               ),
               style: ElevatedButton.styleFrom(
-                backgroundColor: const Color(0xFF1976D2),
+                backgroundColor: mainColor,
                 foregroundColor: Colors.white,
                 minimumSize: const Size(double.infinity, 56),
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(16),
                 ),
-                elevation: 0,
               ),
             ),
           ),
@@ -640,36 +644,79 @@ class _ServiceDetailPageState extends State<ServiceDetailPage> {
     );
   }
 
-  // --- WIDGET DE TARJETA DE PRODUCTO CON DOS BOTONES ---
+  // --- 🔥 WIDGET DE TARJETA DE PRODUCTO (NUEVO DISEÑO UI/UX) ---
   Widget _buildProductoCard(
     Map<String, dynamic> producto,
     BuildContext context,
+    Color mainColor,
   ) {
     return Container(
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(20),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withAlpha(5),
-            blurRadius: 4,
-            offset: const Offset(0, 2),
+            color: Colors.black.withAlpha(10),
+            blurRadius: 10,
+            offset: const Offset(0, 4),
           ),
         ],
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          // Área de la imagen (Más grande y limpia)
           Expanded(
             child: Container(
               width: double.infinity,
-              decoration: const BoxDecoration(
-                color: Color(0xFFE2E8F0),
-                borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
+              decoration: BoxDecoration(
+                color: Colors.grey.shade100,
+                borderRadius: const BorderRadius.vertical(
+                  top: Radius.circular(20),
+                ),
               ),
-              child: Icon(producto['imagen'], size: 40, color: Colors.grey),
+              child: Stack(
+                alignment: Alignment.center,
+                children: [
+                  Icon(
+                    producto['imagen'],
+                    size: 50,
+                    color: Colors.grey.shade400,
+                  ),
+                  // Botón flotante del carrito
+                  Positioned(
+                    top: 8,
+                    right: 8,
+                    child: GestureDetector(
+                      onTap:
+                          () =>
+                              _agregarAlCarrito(producto['precio'].toDouble()),
+                      child: Container(
+                        padding: const EdgeInsets.all(8),
+                        decoration: BoxDecoration(
+                          color: Colors.white,
+                          shape: BoxShape.circle,
+                          boxShadow: [
+                            BoxShadow(
+                              color: Colors.black.withAlpha(20),
+                              blurRadius: 4,
+                            ),
+                          ],
+                        ),
+                        child: Icon(
+                          Icons.add_shopping_cart,
+                          size: 20,
+                          color: mainColor,
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
+
+          // Información del producto y Botón IA
           Padding(
             padding: const EdgeInsets.all(12.0),
             child: Column(
@@ -679,7 +726,7 @@ class _ServiceDetailPageState extends State<ServiceDetailPage> {
                   producto['nombre'],
                   style: const TextStyle(
                     fontWeight: FontWeight.bold,
-                    fontSize: 13,
+                    fontSize: 14,
                     color: Color(0xFF1E293B),
                   ),
                   maxLines: 2,
@@ -691,56 +738,35 @@ class _ServiceDetailPageState extends State<ServiceDetailPage> {
                   style: const TextStyle(
                     color: Colors.green,
                     fontWeight: FontWeight.bold,
-                    fontSize: 14,
+                    fontSize: 16,
                   ),
                 ),
-                const SizedBox(height: 8),
-                Row(
-                  children: [
-                    Expanded(
-                      flex: 2,
-                      child: ElevatedButton(
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: Colors.orange,
-                          foregroundColor: Colors.white,
-                          padding: EdgeInsets.zero,
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(8),
-                          ),
-                          elevation: 0,
-                        ),
-                        onPressed:
-                            () => _abrirProbadorVirtual(context, producto),
-                        child: const Text(
-                          'IA',
-                          style: TextStyle(
-                            fontSize: 12,
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
+                const SizedBox(height: 12),
+
+                // 🔥 NUEVO BOTÓN IA (Muy intuitivo)
+                SizedBox(
+                  width: double.infinity,
+                  height: 36,
+                  child: ElevatedButton.icon(
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: Colors.orange.shade50,
+                      foregroundColor: Colors.orange.shade800,
+                      elevation: 0,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      side: BorderSide(color: Colors.orange.shade200),
+                    ),
+                    onPressed: () => _abrirProbadorVirtual(context, producto),
+                    icon: const Icon(Icons.auto_awesome, size: 16),
+                    label: const Text(
+                      'Probar IA',
+                      style: TextStyle(
+                        fontWeight: FontWeight.bold,
+                        fontSize: 13,
                       ),
                     ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      flex: 3,
-                      child: ElevatedButton(
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: const Color(0xFF1E293B),
-                          foregroundColor: Colors.white,
-                          padding: EdgeInsets.zero,
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(8),
-                          ),
-                          elevation: 0,
-                        ),
-                        onPressed:
-                            () => _agregarAlCarrito(
-                              producto['precio'].toDouble(),
-                            ),
-                        child: const Icon(Icons.add_shopping_cart, size: 16),
-                      ),
-                    ),
-                  ],
+                  ),
                 ),
               ],
             ),
@@ -750,11 +776,10 @@ class _ServiceDetailPageState extends State<ServiceDetailPage> {
     );
   }
 
-  // --- MAPA EMERGENTE ---
+  // --- MAPA EMERGENTE (Sin cambios lógicos) ---
   void _showMap(BuildContext context, Color color) {
     final lat = widget.service['latitude'];
     final lng = widget.service['longitude'];
-
     showDialog(
       context: context,
       builder:
@@ -831,7 +856,7 @@ class _ServiceDetailPageState extends State<ServiceDetailPage> {
     );
   }
 
-  // --- 6. LÓGICA DE LA CÁMARA Y CONEXIÓN IA (BOTTOM SHEET) ---
+  // --- LÓGICA DE LA CÁMARA Y CONEXIÓN IA (BOTTOM SHEET) ---
   void _abrirProbadorVirtual(
     BuildContext context,
     Map<String, dynamic> producto,
@@ -870,7 +895,7 @@ class _ServiceDetailPageState extends State<ServiceDetailPage> {
                   ),
                   const SizedBox(width: 8),
                   Text(
-                    'Probador con IA',
+                    'Probador Virtual IA',
                     style: TextStyle(
                       fontSize: 22,
                       fontWeight: FontWeight.bold,
@@ -879,51 +904,52 @@ class _ServiceDetailPageState extends State<ServiceDetailPage> {
                   ),
                 ],
               ),
-              const SizedBox(height: 8),
+              const SizedBox(height: 12),
               Text(
-                'Sube una foto frontal de tu mascota para ver cómo le queda: ${producto['nombre']}',
-                style: TextStyle(color: Colors.grey[600], fontSize: 16),
+                'Sube una foto clara y de frente de tu mascota para ver cómo le queda el artículo: "${producto['nombre']}"',
+                style: TextStyle(
+                  color: Colors.grey[700],
+                  fontSize: 15,
+                  height: 1.4,
+                ),
               ),
               const SizedBox(height: 32),
-
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceEvenly,
                 children: [
                   _buildOpcionFoto(
                     icono: Icons.camera_alt_rounded,
-                    texto: 'Cámara',
+                    texto: 'Tomar Foto',
                     color: Colors.orange,
                     onTap: () async {
-                      Navigator.pop(context); // Cierra el menú inferior
+                      Navigator.pop(context);
                       try {
                         final XFile? photo = await _picker.pickImage(
                           source: ImageSource.camera,
-                          imageQuality: 80, // Calidad optimizada para red
+                          imageQuality: 80,
                         );
-                        if (photo != null) {
+                        if (photo != null)
                           _enviarAInteligenciaArtificial(photo, producto);
-                        }
                       } catch (e) {
-                        debugPrint("Error abriendo cámara: $e");
+                        debugPrint("Error: $e");
                       }
                     },
                   ),
                   _buildOpcionFoto(
                     icono: Icons.photo_library_rounded,
-                    texto: 'Galería',
+                    texto: 'Mi Galería',
                     color: const Color(0xFF1976D2),
                     onTap: () async {
-                      Navigator.pop(context); // Cierra el menú inferior
+                      Navigator.pop(context);
                       try {
                         final XFile? image = await _picker.pickImage(
                           source: ImageSource.gallery,
                           imageQuality: 80,
                         );
-                        if (image != null) {
+                        if (image != null)
                           _enviarAInteligenciaArtificial(image, producto);
-                        }
                       } catch (e) {
-                        debugPrint("Error abriendo galería: $e");
+                        debugPrint("Error: $e");
                       }
                     },
                   ),
@@ -937,12 +963,11 @@ class _ServiceDetailPageState extends State<ServiceDetailPage> {
     );
   }
 
-  // --- 🚀 LA CONEXIÓN FRONTEND -> BACKEND ---
+  // --- CONEXIÓN FRONTEND -> BACKEND IA ---
   Future<void> _enviarAInteligenciaArtificial(
     XFile imagenFile,
     Map<String, dynamic> producto,
   ) async {
-    // 1. Mostrar pantalla de carga interactiva
     showDialog(
       context: context,
       barrierDismissible: false,
@@ -954,7 +979,7 @@ class _ServiceDetailPageState extends State<ServiceDetailPage> {
               CircularProgressIndicator(color: Colors.orange),
               SizedBox(height: 16),
               Text(
-                "La IA está trabajando en la foto... 🪄\nPor favor espera.",
+                "La IA está analizando la foto y probando la prenda... 🪄\n\nPor favor espera.",
                 textAlign: TextAlign.center,
               ),
             ],
@@ -964,57 +989,48 @@ class _ServiceDetailPageState extends State<ServiceDetailPage> {
     );
 
     try {
-      // ⚠️ ATENCIÓN: Usamos la misma IP que el WebSocket
       var uri = Uri.parse('http://192.168.0.8:8000/api/v1/editar-mascota');
-
-      // Creamos la petición de tipo "Formulario" (Multipart) para enviar archivos
       var request = http.MultipartRequest('POST', uri);
-
-      // 2. Adjuntamos la instrucción (Prompt) dinámicamente con el nombre de la ropa
-      request.fields['prompt'] =
-          'A realistic, high-quality photo of this pet wearing a ${producto['nombre']}';
-
-      // 3. Adjuntamos la foto real que el usuario seleccionó
+      request.fields['prompt'] = 'put a ${producto['nombre']} on the pet';
       request.files.add(
         await http.MultipartFile.fromPath('imagen', imagenFile.path),
       );
 
-      // 4. Enviamos al servidor Python y esperamos la respuesta (los 4 segundos simulados)
-      var response = await request.send();
-      var responseData = await response.stream.bytesToString();
+      var response = await request.send().timeout(
+        const Duration(seconds: 45),
+        onTimeout:
+            () =>
+                throw Exception(
+                  "El servidor de IA está tardando demasiado. Intenta de nuevo.",
+                ),
+      );
 
-      // Quitamos el cartel circular de carga
+      var responseData = await response.stream.bytesToString();
       if (mounted) Navigator.pop(context);
 
       if (response.statusCode == 200) {
-        // 5. Extraemos el código Base64 que nos mandó Python
         var jsonResponse = jsonDecode(responseData);
-        String base64String = jsonResponse['image_base64'];
-
-        // Decodificamos el texto Base64 a bytes de imagen para que Flutter pueda pintarlo
-        Uint8List imageBytes = base64Decode(base64String);
-
-        // 6. Mostramos el resultado espectacular en pantalla
+        Uint8List imageBytes = base64Decode(jsonResponse['image_base64']);
         if (mounted) _mostrarResultadoIA(imageBytes, producto['nombre']);
       } else {
-        throw Exception(
-          "El servidor devolvió un error: ${response.statusCode}",
-        );
+        var errorData = jsonDecode(responseData);
+        throw Exception(errorData['detail'] ?? "Error desconocido");
       }
     } catch (e) {
-      if (mounted) Navigator.pop(context); // Quita la carga si falla
+      if (mounted) Navigator.pop(context);
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('Error de conexión: $e'),
+            content: Text('Error: $e'),
             backgroundColor: Colors.red,
+            duration: const Duration(seconds: 4),
           ),
         );
       }
     }
   }
 
-  // --- 🖼️ PANTALLA PARA MOSTRAR LA FOTO RESULTANTE ---
+  // --- PANTALLA RESULTADO IA ---
   void _mostrarResultadoIA(Uint8List imagenBytes, String nombreProducto) {
     showDialog(
       context: context,
@@ -1041,12 +1057,11 @@ class _ServiceDetailPageState extends State<ServiceDetailPage> {
                   ),
                 ),
               ),
-              // Pintamos la imagen usando memoria, sin tener que guardarla como archivo
               Image.memory(imagenBytes, fit: BoxFit.contain),
               Padding(
                 padding: const EdgeInsets.all(16.0),
                 child: Text(
-                  'Así se vería con: $nombreProducto',
+                  'Así se vería con:\n$nombreProducto',
                   textAlign: TextAlign.center,
                   style: const TextStyle(
                     fontSize: 16,
@@ -1069,7 +1084,7 @@ class _ServiceDetailPageState extends State<ServiceDetailPage> {
     );
   }
 
-  // Widget auxiliar para los botones del Bottom Sheet
+  // Helper para botones del BottomSheet
   Widget _buildOpcionFoto({
     required IconData icono,
     required String texto,
@@ -1082,7 +1097,7 @@ class _ServiceDetailPageState extends State<ServiceDetailPage> {
         children: [
           CircleAvatar(
             radius: 35,
-            backgroundColor: color.withAlpha(30),
+            backgroundColor: color.withAlpha(20),
             child: Icon(icono, size: 32, color: color),
           ),
           const SizedBox(height: 8),
