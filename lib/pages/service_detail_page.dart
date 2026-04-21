@@ -1,6 +1,12 @@
+import 'dart:convert'; // 🔥 NUEVO: Para procesar el mensaje de Python
+import 'dart:typed_data'; // 🔥 NUEVO: Para manejar los bytes de la imagen Base64
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
+import 'package:image_picker/image_picker.dart';
+import 'package:web_socket_channel/web_socket_channel.dart'; // El cable WebSocket
+import 'package:http/http.dart'
+    as http; // 🔥 NUEVO: El cartero que habla con Python
 
 class ServiceDetailPage extends StatefulWidget {
   final Map<String, dynamic> service;
@@ -24,13 +30,59 @@ class _ServiceDetailPageState extends State<ServiceDetailPage> {
   int _cantidadCarrito = 0;
   double _totalCarrito = 0.0;
 
+  // Inicializamos el ImagePicker para usar la cámara en la ropa
+  final ImagePicker _picker = ImagePicker();
+
+  // 🔥 NUEVAS VARIABLES WEBSOCKET (TIEMPO REAL)
+  late WebSocketChannel _channel;
+  List<Map<String, dynamic>> _productosLocal = [];
+
   @override
   void initState() {
     super.initState();
     _displayRating = (widget.service['rating'] as num).toDouble();
+
+    // 1. Cargamos los productos iniciales estáticos a nuestra lista dinámica
+    _productosLocal = List<Map<String, dynamic>>.from(
+      widget.service['productos'] ?? [],
+    );
+
+    // 2. 🔌 CONECTAMOS AL WEBSOCKET DE PYTHON
+    // Usando tu IP local para pruebas inalámbricas
+    _channel = WebSocketChannel.connect(
+      Uri.parse('ws://192.168.0.8:8000/ws/productos'),
+    );
+
+    // 3. 🎧 ESCUCHAMOS NUEVOS PRODUCTOS EN TIEMPO REAL
+    _channel.stream.listen((mensaje) {
+      final nuevoProducto = jsonDecode(mensaje);
+
+      // Solo actualizamos si seguimos en la pantalla
+      if (mounted) {
+        setState(() {
+          // Añadimos el nuevo producto al INICIO de la lista (índice 0)
+          _productosLocal.insert(0, {
+            'nombre': nuevoProducto['nombre'],
+            'precio': nuevoProducto['precio'],
+            'categoria': nuevoProducto['categoria'],
+            // Asignamos un ícono genérico basado en la categoría o uno por defecto
+            'imagen': Icons.checkroom_rounded,
+          });
+        });
+
+        // Mostramos el aviso de que llegó algo nuevo
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('¡Nuevo ingreso!: ${nuevoProducto['nombre']} 🎉'),
+            backgroundColor: Colors.blue[800],
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
+      }
+    });
   }
 
-  // --- NUEVA FUNCIÓN: AÑADIR AL CARRITO ---
+  // --- FUNCIÓN: AÑADIR AL CARRITO ---
   void _agregarAlCarrito(double precio) {
     setState(() {
       _cantidadCarrito++;
@@ -85,6 +137,7 @@ class _ServiceDetailPageState extends State<ServiceDetailPage> {
   @override
   void dispose() {
     _commentController.dispose();
+    _channel.sink.close(); // 🔥 IMPORTANTE: Desconectar el WebSocket al salir
     super.dispose();
   }
 
@@ -93,13 +146,12 @@ class _ServiceDetailPageState extends State<ServiceDetailPage> {
     final Color mainColor = widget.service['color'] ?? const Color(0xFF1976D2);
     final IconData mainIcon = widget.service['icono'] ?? Icons.pets_rounded;
 
-    // --- LÓGICA DE FILTRADO DE PRODUCTOS ---
-    final List<Map<String, dynamic>> productosOriginales =
-        widget.service['productos'] ?? [];
+    // 🔥 LÓGICA DE FILTRADO ACTUALIZADA AL TIEMPO REAL
+    // Ahora leemos de `_productosLocal` en lugar de la variable estática
     final List<Map<String, dynamic>> productosFiltrados =
         _categoriaSeleccionada == 'Todo'
-            ? productosOriginales
-            : productosOriginales
+            ? _productosLocal
+            : _productosLocal
                 .where((p) => p['categoria'] == _categoriaSeleccionada)
                 .toList();
 
@@ -128,7 +180,7 @@ class _ServiceDetailPageState extends State<ServiceDetailPage> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // --- 1. CABECERA PREMIUM ORIGINAL ---
+            // --- 1. CABECERA PREMIUM ---
             Container(
               width: double.infinity,
               padding: const EdgeInsets.all(24),
@@ -228,8 +280,8 @@ class _ServiceDetailPageState extends State<ServiceDetailPage> {
               ),
             ),
 
-            // --- 1.5. NUEVO CATÁLOGO DE PRODUCTOS (CON CATEGORÍAS) ---
-            if (productosOriginales.isNotEmpty)
+            // --- 1.5. CATÁLOGO DE PRODUCTOS (CON CATEGORÍAS) ---
+            if (_productosLocal.isNotEmpty)
               Padding(
                 padding: const EdgeInsets.fromLTRB(24, 24, 24, 0),
                 child: Column(
@@ -245,7 +297,7 @@ class _ServiceDetailPageState extends State<ServiceDetailPage> {
                     ),
                     const SizedBox(height: 16),
 
-                    // --- MENU DE CATEGORÍAS HORIZONTAL ---
+                    // MENU DE CATEGORÍAS
                     SizedBox(
                       height: 40,
                       child: ListView.builder(
@@ -300,7 +352,7 @@ class _ServiceDetailPageState extends State<ServiceDetailPage> {
                     ),
                     const SizedBox(height: 20),
 
-                    // --- CUADRÍCULA DE PRODUCTOS FILTRADOS ---
+                    // CUADRÍCULA DE PRODUCTOS
                     productosFiltrados.isEmpty
                         ? const Padding(
                           padding: EdgeInsets.all(20.0),
@@ -317,11 +369,10 @@ class _ServiceDetailPageState extends State<ServiceDetailPage> {
                           padding: EdgeInsets.zero,
                           gridDelegate:
                               const SliverGridDelegateWithFixedCrossAxisCount(
-                                crossAxisCount: 2, // 2 columnas
+                                crossAxisCount: 2,
                                 crossAxisSpacing: 16,
                                 mainAxisSpacing: 16,
-                                childAspectRatio:
-                                    0.68, // Ajustado para dar espacio a los dos botones
+                                childAspectRatio: 0.68,
                               ),
                           itemCount: productosFiltrados.length,
                           itemBuilder: (context, index) {
@@ -360,8 +411,6 @@ class _ServiceDetailPageState extends State<ServiceDetailPage> {
                       ),
                     ),
                     const SizedBox(height: 12),
-
-                    // Estrellas Interactivas
                     Row(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: List.generate(5, (index) {
@@ -390,7 +439,6 @@ class _ServiceDetailPageState extends State<ServiceDetailPage> {
                         );
                       }),
                     ),
-
                     const SizedBox(height: 16),
                     TextField(
                       controller: _commentController,
@@ -411,7 +459,6 @@ class _ServiceDetailPageState extends State<ServiceDetailPage> {
                         contentPadding: const EdgeInsets.all(16),
                       ),
                     ),
-
                     const SizedBox(height: 16),
                     SizedBox(
                       width: double.infinity,
@@ -452,7 +499,6 @@ class _ServiceDetailPageState extends State<ServiceDetailPage> {
                     ),
                   ),
                   const SizedBox(height: 16),
-
                   ...widget.service['opinions']
                       .map<Widget>(
                         (opinion) => Container(
@@ -498,9 +544,8 @@ class _ServiceDetailPageState extends State<ServiceDetailPage> {
 
       // --- 4. BOTONERA INFERIOR (CARRITO + MAPA) ---
       bottomNavigationBar: Column(
-        mainAxisSize: MainAxisSize.min, // Solo ocupa el espacio necesario
+        mainAxisSize: MainAxisSize.min,
         children: [
-          // BARRA DE CARRITO FLOTANTE (Aparece si compras algo)
           if (_cantidadCarrito > 0)
             GestureDetector(
               onTap: () {
@@ -518,7 +563,7 @@ class _ServiceDetailPageState extends State<ServiceDetailPage> {
                   vertical: 16,
                 ),
                 decoration: BoxDecoration(
-                  color: const Color(0xFF1E293B), // Azul Oscuro Elegante
+                  color: const Color(0xFF1E293B),
                   borderRadius: BorderRadius.circular(16),
                   boxShadow: [
                     BoxShadow(
@@ -569,15 +614,9 @@ class _ServiceDetailPageState extends State<ServiceDetailPage> {
                 ),
               ),
             ),
-
-          // BOTÓN DEL MAPA ORIGINAL
           Container(
             padding: const EdgeInsets.all(24),
-            decoration: BoxDecoration(
-              color:
-                  Colors
-                      .transparent, // Lo volvemos transparente porque el Scaffold ya tiene color
-            ),
+            decoration: const BoxDecoration(color: Colors.transparent),
             child: ElevatedButton.icon(
               onPressed: () => _showMap(context, mainColor),
               icon: const Icon(Icons.map_rounded),
@@ -588,7 +627,7 @@ class _ServiceDetailPageState extends State<ServiceDetailPage> {
               style: ElevatedButton.styleFrom(
                 backgroundColor: const Color(0xFF1976D2),
                 foregroundColor: Colors.white,
-                minimumSize: const Size(double.infinity, 56), // Altura fija
+                minimumSize: const Size(double.infinity, 56),
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(16),
                 ),
@@ -601,7 +640,7 @@ class _ServiceDetailPageState extends State<ServiceDetailPage> {
     );
   }
 
-  // --- NUEVO: WIDGET DE TARJETA DE PRODUCTO CON DOS BOTONES ---
+  // --- WIDGET DE TARJETA DE PRODUCTO CON DOS BOTONES ---
   Widget _buildProductoCard(
     Map<String, dynamic> producto,
     BuildContext context,
@@ -621,7 +660,6 @@ class _ServiceDetailPageState extends State<ServiceDetailPage> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // Espacio para la foto
           Expanded(
             child: Container(
               width: double.infinity,
@@ -632,7 +670,6 @@ class _ServiceDetailPageState extends State<ServiceDetailPage> {
               child: Icon(producto['imagen'], size: 40, color: Colors.grey),
             ),
           ),
-          // Detalles y Botones
           Padding(
             padding: const EdgeInsets.all(12.0),
             child: Column(
@@ -658,7 +695,6 @@ class _ServiceDetailPageState extends State<ServiceDetailPage> {
                   ),
                 ),
                 const SizedBox(height: 8),
-                // --- FILA DE DOS BOTONES: IA Y CARRITO ---
                 Row(
                   children: [
                     Expanded(
@@ -714,7 +750,7 @@ class _ServiceDetailPageState extends State<ServiceDetailPage> {
     );
   }
 
-  // --- 5. MAPA EMERGENTE ---
+  // --- MAPA EMERGENTE ---
   void _showMap(BuildContext context, Color color) {
     final lat = widget.service['latitude'];
     final lng = widget.service['longitude'];
@@ -795,14 +831,14 @@ class _ServiceDetailPageState extends State<ServiceDetailPage> {
     );
   }
 
-  // --- 6. INTERFAZ DEL PROBADOR VIRTUAL (BOTTOM SHEET) ---
+  // --- 6. LÓGICA DE LA CÁMARA Y CONEXIÓN IA (BOTTOM SHEET) ---
   void _abrirProbadorVirtual(
     BuildContext context,
     Map<String, dynamic> producto,
   ) {
     showModalBottomSheet(
       context: context,
-      backgroundColor: Colors.transparent, // Para esquinas redondeadas
+      backgroundColor: Colors.transparent,
       builder: (context) {
         return Container(
           padding: const EdgeInsets.all(24),
@@ -811,10 +847,9 @@ class _ServiceDetailPageState extends State<ServiceDetailPage> {
             borderRadius: BorderRadius.vertical(top: Radius.circular(30)),
           ),
           child: Column(
-            mainAxisSize: MainAxisSize.min, // Se adapta al contenido
+            mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              // Barrita gris superior (Indicador de arrastre)
               Center(
                 child: Container(
                   width: 50,
@@ -850,7 +885,7 @@ class _ServiceDetailPageState extends State<ServiceDetailPage> {
                 style: TextStyle(color: Colors.grey[600], fontSize: 16),
               ),
               const SizedBox(height: 32),
-              // Botones de Cámara y Galería
+
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceEvenly,
                 children: [
@@ -858,27 +893,38 @@ class _ServiceDetailPageState extends State<ServiceDetailPage> {
                     icono: Icons.camera_alt_rounded,
                     texto: 'Cámara',
                     color: Colors.orange,
-                    onTap: () {
-                      Navigator.pop(context); // Cierra la ventanita
-                      // Aquí luego conectaremos el paquete image_picker
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(
-                          content: Text('Abriendo cámara del celular... 📸'),
-                        ),
-                      );
+                    onTap: () async {
+                      Navigator.pop(context); // Cierra el menú inferior
+                      try {
+                        final XFile? photo = await _picker.pickImage(
+                          source: ImageSource.camera,
+                          imageQuality: 80, // Calidad optimizada para red
+                        );
+                        if (photo != null) {
+                          _enviarAInteligenciaArtificial(photo, producto);
+                        }
+                      } catch (e) {
+                        debugPrint("Error abriendo cámara: $e");
+                      }
                     },
                   ),
                   _buildOpcionFoto(
                     icono: Icons.photo_library_rounded,
                     texto: 'Galería',
-                    color: const Color(0xFF1976D2), // Azul
-                    onTap: () {
-                      Navigator.pop(context); // Cierra la ventanita
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(
-                          content: Text('Abriendo tus fotos... 🖼️'),
-                        ),
-                      );
+                    color: const Color(0xFF1976D2),
+                    onTap: () async {
+                      Navigator.pop(context); // Cierra el menú inferior
+                      try {
+                        final XFile? image = await _picker.pickImage(
+                          source: ImageSource.gallery,
+                          imageQuality: 80,
+                        );
+                        if (image != null) {
+                          _enviarAInteligenciaArtificial(image, producto);
+                        }
+                      } catch (e) {
+                        debugPrint("Error abriendo galería: $e");
+                      }
                     },
                   ),
                 ],
@@ -891,7 +937,139 @@ class _ServiceDetailPageState extends State<ServiceDetailPage> {
     );
   }
 
-  // Widget auxiliar para dibujar los botones redondos grandes del Bottom Sheet
+  // --- 🚀 LA CONEXIÓN FRONTEND -> BACKEND ---
+  Future<void> _enviarAInteligenciaArtificial(
+    XFile imagenFile,
+    Map<String, dynamic> producto,
+  ) async {
+    // 1. Mostrar pantalla de carga interactiva
+    showDialog(
+      context: context,
+      barrierDismissible: false,
+      builder: (BuildContext context) {
+        return const AlertDialog(
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              CircularProgressIndicator(color: Colors.orange),
+              SizedBox(height: 16),
+              Text(
+                "La IA está trabajando en la foto... 🪄\nPor favor espera.",
+                textAlign: TextAlign.center,
+              ),
+            ],
+          ),
+        );
+      },
+    );
+
+    try {
+      // ⚠️ ATENCIÓN: Usamos la misma IP que el WebSocket
+      var uri = Uri.parse('http://192.168.0.8:8000/api/v1/editar-mascota');
+
+      // Creamos la petición de tipo "Formulario" (Multipart) para enviar archivos
+      var request = http.MultipartRequest('POST', uri);
+
+      // 2. Adjuntamos la instrucción (Prompt) dinámicamente con el nombre de la ropa
+      request.fields['prompt'] =
+          'A realistic, high-quality photo of this pet wearing a ${producto['nombre']}';
+
+      // 3. Adjuntamos la foto real que el usuario seleccionó
+      request.files.add(
+        await http.MultipartFile.fromPath('imagen', imagenFile.path),
+      );
+
+      // 4. Enviamos al servidor Python y esperamos la respuesta (los 4 segundos simulados)
+      var response = await request.send();
+      var responseData = await response.stream.bytesToString();
+
+      // Quitamos el cartel circular de carga
+      if (mounted) Navigator.pop(context);
+
+      if (response.statusCode == 200) {
+        // 5. Extraemos el código Base64 que nos mandó Python
+        var jsonResponse = jsonDecode(responseData);
+        String base64String = jsonResponse['image_base64'];
+
+        // Decodificamos el texto Base64 a bytes de imagen para que Flutter pueda pintarlo
+        Uint8List imageBytes = base64Decode(base64String);
+
+        // 6. Mostramos el resultado espectacular en pantalla
+        if (mounted) _mostrarResultadoIA(imageBytes, producto['nombre']);
+      } else {
+        throw Exception(
+          "El servidor devolvió un error: ${response.statusCode}",
+        );
+      }
+    } catch (e) {
+      if (mounted) Navigator.pop(context); // Quita la carga si falla
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Error de conexión: $e'),
+            backgroundColor: Colors.red,
+          ),
+        );
+      }
+    }
+  }
+
+  // --- 🖼️ PANTALLA PARA MOSTRAR LA FOTO RESULTANTE ---
+  void _mostrarResultadoIA(Uint8List imagenBytes, String nombreProducto) {
+    showDialog(
+      context: context,
+      builder: (BuildContext context) {
+        return Dialog(
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(20),
+          ),
+          clipBehavior: Clip.antiAlias,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                padding: const EdgeInsets.symmetric(vertical: 16),
+                color: Colors.orange,
+                width: double.infinity,
+                child: const Text(
+                  '¡Magia Completada! ✨',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    color: Colors.white,
+                    fontWeight: FontWeight.bold,
+                    fontSize: 18,
+                  ),
+                ),
+              ),
+              // Pintamos la imagen usando memoria, sin tener que guardarla como archivo
+              Image.memory(imagenBytes, fit: BoxFit.contain),
+              Padding(
+                padding: const EdgeInsets.all(16.0),
+                child: Text(
+                  'Así se vería con: $nombreProducto',
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.bold,
+                    color: Color(0xFF1E293B),
+                  ),
+                ),
+              ),
+              TextButton(
+                onPressed: () => Navigator.pop(context),
+                child: const Text(
+                  '¡Me encanta!',
+                  style: TextStyle(fontSize: 18, color: Colors.blue),
+                ),
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
+  // Widget auxiliar para los botones del Bottom Sheet
   Widget _buildOpcionFoto({
     required IconData icono,
     required String texto,
