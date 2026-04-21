@@ -2,6 +2,8 @@ import 'dart:io';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:http/http.dart' as http;
+import 'dart:convert';
 
 class ScannerPage extends StatefulWidget {
   const ScannerPage({super.key});
@@ -19,29 +21,6 @@ class _ScannerPageState extends State<ScannerPage> {
   String _selectedStyle = 'Corte de Verano';
   TextEditingController _promptController = TextEditingController();
 
-  // Lista de estilos disponibles    anterior codigo comentado  para elegir la opcion de estilo 
-  /*final List<Map<String, dynamic>> _estilos = [
-    {
-      'nombre': 'Corte de Verano',
-      'icon': Icons.wb_sunny_rounded,
-      'color': Colors.orange,
-    },
-    {
-      'nombre': 'Estilo de Gala',
-      'icon': Icons.auto_awesome_rounded,
-      'color': Colors.purple,
-    },
-    {
-      'nombre': 'Ropa de Invierno',
-      'icon': Icons.ac_unit_rounded,
-      'color': Colors.blue,
-    },
-    {
-      'nombre': 'Disfraz Fun',
-      'icon': Icons.emoji_events_rounded,
-      'color': Colors.pink,
-    },
-  ];*/
 
   final ImagePicker _picker = ImagePicker();
 
@@ -83,15 +62,37 @@ class _ScannerPageState extends State<ScannerPage> {
       _showResult = false;
     });
 
-    // Simulación de conexión con el backend (Hugging Face / Roboflow)
-    Future.delayed(const Duration(seconds: 4), () {
+        Future<void> _iniciarProcesoIA() async {
+      if (_image == null && _webImagePath == null) return;
+
+      final estiloFinal = _promptController.text.isNotEmpty
+          ? _promptController.text
+          : _selectedStyle;
+
+      setState(() {
+        _isAnalyzing = true;
+        _showResult = false;
+      });
+
+      var uri = Uri.parse("http://10.0.2.2:8000/api/v1/analizar-mascota"); 
+      // ⚠️ Usa 10.0.2.2 en emulador Android, o la IP local de tu PC si usas celular físico
+
+      var request = http.MultipartRequest("POST", uri);
+      request.fields["prompt"] = estiloFinal;
+      request.files.add(await http.MultipartFile.fromPath("imagen", _image!.path));
+
+      var response = await request.send();
+      var responseData = await response.stream.bytesToString();
+      var decoded = json.decode(responseData);
+
       if (mounted) {
         setState(() {
           _isAnalyzing = false;
           _showResult = true;
+          print("Respuesta del backend: $decoded");
         });
       }
-    });
+    }
   }
 
   @override
@@ -242,58 +243,6 @@ class _ScannerPageState extends State<ScannerPage> {
       ),
     );
   }
-
-  /*Widget _buildStyleSelector() {
-    return SizedBox(
-      height: 100,
-      child: ListView.builder(
-        scrollDirection: Axis.horizontal,
-        itemCount: _estilos.length,
-        itemBuilder: (context, index) {
-          final estilo = _estilos[index];
-          final isSelected = _selectedStyle == estilo['nombre'];
-          return GestureDetector(
-            onTap: () => setState(() => _selectedStyle = estilo['nombre']),
-            child: AnimatedContainer(
-              duration: const Duration(milliseconds: 250),
-              width: 90,
-              margin: const EdgeInsets.only(right: 12),
-              decoration: BoxDecoration(
-                color: isSelected ? estilo['color'] : Colors.white,
-                borderRadius: BorderRadius.circular(20),
-                boxShadow: [
-                  if (isSelected)
-                    BoxShadow(
-                      color: estilo['color'].withOpacity(0.4),
-                      blurRadius: 10,
-                      offset: const Offset(0, 4),
-                    ),
-                ],
-              ),
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Icon(
-                    estilo['icon'],
-                    color: isSelected ? Colors.white : Colors.grey[400],
-                  ),
-                  const SizedBox(height: 8),
-                  Text(
-                    estilo['nombre'].split(' ').last,
-                    style: TextStyle(
-                      color: isSelected ? Colors.white : Colors.grey[600],
-                      fontSize: 11,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          );
-        },
-      ),
-    );
-  }*/
 
   //Para ingresar por Input
   Widget _buildPromptInput() {
