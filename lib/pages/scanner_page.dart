@@ -1,6 +1,9 @@
 import 'dart:io';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:http/http.dart' as http;
+import 'dart:convert';
 
 class ScannerPage extends StatefulWidget {
   const ScannerPage({super.key});
@@ -11,33 +14,13 @@ class ScannerPage extends StatefulWidget {
 
 class _ScannerPageState extends State<ScannerPage> {
   File? _image;
+  String? _webImagePath; // para guardar la ruta en Web
   bool _isAnalyzing = false;
   bool _showResult = false;
+  //  legacy - fallback por compatibilidad (no eliminar)
   String _selectedStyle = 'Corte de Verano';
+  TextEditingController _promptController = TextEditingController();
 
-  // Lista de estilos disponibles
-  final List<Map<String, dynamic>> _estilos = [
-    {
-      'nombre': 'Corte de Verano',
-      'icon': Icons.wb_sunny_rounded,
-      'color': Colors.orange,
-    },
-    {
-      'nombre': 'Estilo de Gala',
-      'icon': Icons.auto_awesome_rounded,
-      'color': Colors.purple,
-    },
-    {
-      'nombre': 'Ropa de Invierno',
-      'icon': Icons.ac_unit_rounded,
-      'color': Colors.blue,
-    },
-    {
-      'nombre': 'Disfraz Fun',
-      'icon': Icons.emoji_events_rounded,
-      'color': Colors.pink,
-    },
-  ];
 
   final ImagePicker _picker = ImagePicker();
 
@@ -48,33 +31,68 @@ class _ScannerPageState extends State<ScannerPage> {
         imageQuality: 85,
       );
       if (pickedFile != null) {
-        setState(() {
-          _image = File(pickedFile.path);
-          _showResult = false;
-        });
+  setState(() {
+
+    //cambio aplicado 
+      if (kIsWeb) {
+        // En Web no se puede usar File
+        _image = null; // mantenemos la variable pero no la usamos
+        _webImagePath = pickedFile.path; // NUEVA variable tipo String
+      } else {
+        _image = File(pickedFile.path);
       }
+      _showResult = false;
+    });
+}
     } catch (e) {
       debugPrint("Error seleccionando imagen: $e");
     }
   }
 
   void _iniciarProcesoIA() {
-    if (_image == null) return;
+    if (_image == null && _webImagePath == null) return;
+      //Para ingresar por prompt
+      final estiloFinal = _promptController.text.isNotEmpty
+      ? _promptController.text
+      : _selectedStyle;
+      print("Estilo que se enviará a la IA: $estiloFinal");
 
     setState(() {
       _isAnalyzing = true;
       _showResult = false;
     });
 
-    // Simulación de conexión con el backend (Hugging Face / Roboflow)
-    Future.delayed(const Duration(seconds: 4), () {
+        Future<void> _iniciarProcesoIA() async {
+      if (_image == null && _webImagePath == null) return;
+
+      final estiloFinal = _promptController.text.isNotEmpty
+          ? _promptController.text
+          : _selectedStyle;
+
+      setState(() {
+        _isAnalyzing = true;
+        _showResult = false;
+      });
+
+      var uri = Uri.parse("http://10.0.2.2:8000/api/v1/analizar-mascota"); 
+      // ⚠️ Usa 10.0.2.2 en emulador Android, o la IP local de tu PC si usas celular físico
+
+      var request = http.MultipartRequest("POST", uri);
+      request.fields["prompt"] = estiloFinal;
+      request.files.add(await http.MultipartFile.fromPath("imagen", _image!.path));
+
+      var response = await request.send();
+      var responseData = await response.stream.bytesToString();
+      var decoded = json.decode(responseData);
+
       if (mounted) {
         setState(() {
           _isAnalyzing = false;
           _showResult = true;
+          print("Respuesta del backend: $decoded");
         });
       }
-    });
+    }
   }
 
   @override
@@ -113,10 +131,10 @@ class _ScannerPageState extends State<ScannerPage> {
 
             const SizedBox(height: 32),
 
-            // PASO 2: ESTILO
-            _buildStepHeader("2", "Selecciona el estilo deseado"),
+            // PASO 2: ESTILO 
+            _buildStepHeader("2", "Describe el corte de pelo que deseas"),
             const SizedBox(height: 16),
-            _buildStyleSelector(),
+            _buildPromptInput(),
 
             const SizedBox(height: 40),
 
@@ -194,12 +212,16 @@ class _ScannerPageState extends State<ScannerPage> {
             width: 2,
           ),
         ),
-        child:
-            _image != null
-                ? ClipRRect(
+          child: (kIsWeb && _webImagePath != null)
+              ? ClipRRect(
                   borderRadius: BorderRadius.circular(28),
-                  child: Image.file(_image!, fit: BoxFit.cover),
+                  child: Image.network(_webImagePath!, fit: BoxFit.cover),
                 )
+              : (_image != null)
+                  ? ClipRRect(
+                      borderRadius: BorderRadius.circular(28),
+                      child: Image.file(_image!, fit: BoxFit.cover),
+                    )
                 : Column(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
@@ -222,57 +244,38 @@ class _ScannerPageState extends State<ScannerPage> {
     );
   }
 
-  Widget _buildStyleSelector() {
-    return SizedBox(
-      height: 100,
-      child: ListView.builder(
-        scrollDirection: Axis.horizontal,
-        itemCount: _estilos.length,
-        itemBuilder: (context, index) {
-          final estilo = _estilos[index];
-          final isSelected = _selectedStyle == estilo['nombre'];
-          return GestureDetector(
-            onTap: () => setState(() => _selectedStyle = estilo['nombre']),
-            child: AnimatedContainer(
-              duration: const Duration(milliseconds: 250),
-              width: 90,
-              margin: const EdgeInsets.only(right: 12),
-              decoration: BoxDecoration(
-                color: isSelected ? estilo['color'] : Colors.white,
-                borderRadius: BorderRadius.circular(20),
-                boxShadow: [
-                  if (isSelected)
-                    BoxShadow(
-                      color: estilo['color'].withOpacity(0.4),
-                      blurRadius: 10,
-                      offset: const Offset(0, 4),
-                    ),
-                ],
-              ),
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Icon(
-                    estilo['icon'],
-                    color: isSelected ? Colors.white : Colors.grey[400],
-                  ),
-                  const SizedBox(height: 8),
-                  Text(
-                    estilo['nombre'].split(' ').last,
-                    style: TextStyle(
-                      color: isSelected ? Colors.white : Colors.grey[600],
-                      fontSize: 11,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          );
-        },
+  //Para ingresar por Input
+  Widget _buildPromptInput() {
+  return Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      TextField(
+        controller: _promptController,
+        maxLines: 4,
+        decoration: InputDecoration(
+          hintText:
+              "Ej: corte teddy bear, orejas redondeadas, pelo corto en el cuerpo...",
+          border: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(12),
+          ),
+          prefixIcon: const Icon(Icons.edit),
+        ),
       ),
-    );
-  }
+      const SizedBox(height: 12),
+      Container(
+        padding: const EdgeInsets.all(12),
+        decoration: BoxDecoration(
+          color: Colors.blue.withOpacity(0.1),
+          borderRadius: BorderRadius.circular(12),
+        ),
+        child: const Text(
+          "Consejo: Puedes describir largo, forma, textura o estilo específico.",
+          style: TextStyle(fontSize: 13),
+        ),
+      ),
+    ],
+  );
+}
 
   Widget _buildGenerateButton() {
     return Container(
@@ -288,7 +291,13 @@ class _ScannerPageState extends State<ScannerPage> {
                 : null,
       ),
       child: ElevatedButton.icon(
-        onPressed: (_image != null && !_isAnalyzing) ? _iniciarProcesoIA : null,
+        //cambio aplicado , AGREGA VALIDACIÓN
+        onPressed: ((_image != null || _webImagePath != null) &&
+        !_isAnalyzing &&
+        _promptController.text.isNotEmpty)
+        ? _iniciarProcesoIA
+        : null,
+
         icon: const Icon(Icons.auto_awesome_rounded),
         label: const Text(
           "GENERAR LOOK CON IA",
@@ -356,12 +365,14 @@ class _ScannerPageState extends State<ScannerPage> {
           const SizedBox(height: 20),
           ClipRRect(
             borderRadius: BorderRadius.circular(20),
-            child: Image.file(
-              _image!,
-              height: 250,
-              width: double.infinity,
-              fit: BoxFit.cover,
-            ),
+            child: (kIsWeb && _webImagePath != null)
+            ? Image.network(_webImagePath!,
+                height: 250, width: double.infinity, fit: BoxFit.cover)
+            : (_image != null)
+                ? Image.file(_image!,
+                    height: 250, width: double.infinity, fit: BoxFit.cover)
+                : const SizedBox(),
+
           ),
           const SizedBox(height: 16),
           const Text(
