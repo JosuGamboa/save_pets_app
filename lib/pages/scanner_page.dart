@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 
@@ -11,12 +12,15 @@ class ScannerPage extends StatefulWidget {
 
 class _ScannerPageState extends State<ScannerPage> {
   File? _image;
+  String? _webImagePath; // para guardar la ruta en Web
   bool _isAnalyzing = false;
   bool _showResult = false;
+  //  legacy - fallback por compatibilidad (no eliminar)
   String _selectedStyle = 'Corte de Verano';
+  TextEditingController _promptController = TextEditingController();
 
-  // Lista de estilos disponibles
-  final List<Map<String, dynamic>> _estilos = [
+  // Lista de estilos disponibles    anterior codigo comentado  para elegir la opcion de estilo 
+  /*final List<Map<String, dynamic>> _estilos = [
     {
       'nombre': 'Corte de Verano',
       'icon': Icons.wb_sunny_rounded,
@@ -37,7 +41,7 @@ class _ScannerPageState extends State<ScannerPage> {
       'icon': Icons.emoji_events_rounded,
       'color': Colors.pink,
     },
-  ];
+  ];*/
 
   final ImagePicker _picker = ImagePicker();
 
@@ -48,18 +52,31 @@ class _ScannerPageState extends State<ScannerPage> {
         imageQuality: 85,
       );
       if (pickedFile != null) {
-        setState(() {
-          _image = File(pickedFile.path);
-          _showResult = false;
-        });
+  setState(() {
+
+    //cambio aplicado 
+      if (kIsWeb) {
+        // En Web no se puede usar File
+        _image = null; // mantenemos la variable pero no la usamos
+        _webImagePath = pickedFile.path; // NUEVA variable tipo String
+      } else {
+        _image = File(pickedFile.path);
       }
+      _showResult = false;
+    });
+}
     } catch (e) {
       debugPrint("Error seleccionando imagen: $e");
     }
   }
 
   void _iniciarProcesoIA() {
-    if (_image == null) return;
+    if (_image == null && _webImagePath == null) return;
+      //Para ingresar por prompt
+      final estiloFinal = _promptController.text.isNotEmpty
+      ? _promptController.text
+      : _selectedStyle;
+      print("Estilo que se enviará a la IA: $estiloFinal");
 
     setState(() {
       _isAnalyzing = true;
@@ -113,10 +130,10 @@ class _ScannerPageState extends State<ScannerPage> {
 
             const SizedBox(height: 32),
 
-            // PASO 2: ESTILO
-            _buildStepHeader("2", "Selecciona el estilo deseado"),
+            // PASO 2: ESTILO 
+            _buildStepHeader("2", "Describe el corte de pelo que deseas"),
             const SizedBox(height: 16),
-            _buildStyleSelector(),
+            _buildPromptInput(),
 
             const SizedBox(height: 40),
 
@@ -194,12 +211,16 @@ class _ScannerPageState extends State<ScannerPage> {
             width: 2,
           ),
         ),
-        child:
-            _image != null
-                ? ClipRRect(
+          child: (kIsWeb && _webImagePath != null)
+              ? ClipRRect(
                   borderRadius: BorderRadius.circular(28),
-                  child: Image.file(_image!, fit: BoxFit.cover),
+                  child: Image.network(_webImagePath!, fit: BoxFit.cover),
                 )
+              : (_image != null)
+                  ? ClipRRect(
+                      borderRadius: BorderRadius.circular(28),
+                      child: Image.file(_image!, fit: BoxFit.cover),
+                    )
                 : Column(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
@@ -222,7 +243,7 @@ class _ScannerPageState extends State<ScannerPage> {
     );
   }
 
-  Widget _buildStyleSelector() {
+  /*Widget _buildStyleSelector() {
     return SizedBox(
       height: 100,
       child: ListView.builder(
@@ -272,7 +293,40 @@ class _ScannerPageState extends State<ScannerPage> {
         },
       ),
     );
-  }
+  }*/
+
+  //Para ingresar por Input
+  Widget _buildPromptInput() {
+  return Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      TextField(
+        controller: _promptController,
+        maxLines: 4,
+        decoration: InputDecoration(
+          hintText:
+              "Ej: corte teddy bear, orejas redondeadas, pelo corto en el cuerpo...",
+          border: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(12),
+          ),
+          prefixIcon: const Icon(Icons.edit),
+        ),
+      ),
+      const SizedBox(height: 12),
+      Container(
+        padding: const EdgeInsets.all(12),
+        decoration: BoxDecoration(
+          color: Colors.blue.withOpacity(0.1),
+          borderRadius: BorderRadius.circular(12),
+        ),
+        child: const Text(
+          "Consejo: Puedes describir largo, forma, textura o estilo específico.",
+          style: TextStyle(fontSize: 13),
+        ),
+      ),
+    ],
+  );
+}
 
   Widget _buildGenerateButton() {
     return Container(
@@ -288,7 +342,13 @@ class _ScannerPageState extends State<ScannerPage> {
                 : null,
       ),
       child: ElevatedButton.icon(
-        onPressed: (_image != null && !_isAnalyzing) ? _iniciarProcesoIA : null,
+        //cambio aplicado , AGREGA VALIDACIÓN
+        onPressed: ((_image != null || _webImagePath != null) &&
+        !_isAnalyzing &&
+        _promptController.text.isNotEmpty)
+        ? _iniciarProcesoIA
+        : null,
+
         icon: const Icon(Icons.auto_awesome_rounded),
         label: const Text(
           "GENERAR LOOK CON IA",
@@ -356,12 +416,14 @@ class _ScannerPageState extends State<ScannerPage> {
           const SizedBox(height: 20),
           ClipRRect(
             borderRadius: BorderRadius.circular(20),
-            child: Image.file(
-              _image!,
-              height: 250,
-              width: double.infinity,
-              fit: BoxFit.cover,
-            ),
+            child: (kIsWeb && _webImagePath != null)
+            ? Image.network(_webImagePath!,
+                height: 250, width: double.infinity, fit: BoxFit.cover)
+            : (_image != null)
+                ? Image.file(_image!,
+                    height: 250, width: double.infinity, fit: BoxFit.cover)
+                : const SizedBox(),
+
           ),
           const SizedBox(height: 16),
           const Text(
