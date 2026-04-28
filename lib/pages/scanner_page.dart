@@ -1,4 +1,8 @@
 import 'dart:io';
+//para ajustar y validar imagenes
+import 'dart:typed_data';
+import 'package:image/image.dart' as img;
+
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
@@ -49,26 +53,71 @@ class _ScannerPageState extends State<ScannerPage> {
     try {
       final pickedFile = await _picker.pickImage(
         source: source,
-        imageQuality: 85,
-      );
-      if (pickedFile != null) {
-  setState(() {
 
-    //cambio aplicado 
-      if (kIsWeb) {
-        // En Web no se puede usar File
-        _image = null; // mantenemos la variable pero no la usamos
-        _webImagePath = pickedFile.path; // NUEVA variable tipo String
-      } else {
-        _image = File(pickedFile.path);
+        // 🔧 Tamaño controlado para que se vea completa
+        maxWidth: 1024,
+        maxHeight: 1024,
+
+        imageQuality: 90,
+      );
+
+      if (pickedFile != null) {
+
+        // Leer bytes
+        Uint8List imageBytes =
+            await pickedFile.readAsBytes();
+
+        // Decodificar imagen
+        img.Image? original =
+            img.decodeImage(imageBytes);
+
+        if (original == null) {
+          debugPrint("No se pudo leer la imagen");
+          return;
+        }
+
+        // 🔧 Convertir SIEMPRE a PNG
+        Uint8List pngBytes =
+            Uint8List.fromList(
+                img.encodePng(original));
+
+        // Guardar PNG temporal
+        final tempDir =
+            Directory.systemTemp;
+
+        final timestamp =
+            DateTime.now().millisecondsSinceEpoch;
+
+        final pngFile =
+            File('${tempDir.path}/image_$timestamp.png');
+
+        await pngFile.writeAsBytes(pngBytes);
+
+        setState(() {
+
+          if (kIsWeb) {
+            _image = null;
+            _webImagePath = pickedFile.path;
+          } else {
+
+            // ahora siempre será PNG
+            _image = pngFile;
+
+          }
+
+          _showResult = false;
+        });
       }
-      _showResult = false;
-    });
-}
+
     } catch (e) {
-      debugPrint("Error seleccionando imagen: $e");
+
+      debugPrint(
+          "Error seleccionando imagen: $e");
+
     }
   }
+
+     //
 
   void _iniciarProcesoIA() {
     if (_image == null && _webImagePath == null) return;
@@ -214,12 +263,12 @@ class _ScannerPageState extends State<ScannerPage> {
           child: (kIsWeb && _webImagePath != null)
               ? ClipRRect(
                   borderRadius: BorderRadius.circular(28),
-                  child: Image.network(_webImagePath!, fit: BoxFit.cover),
+                  child: Image.network(_webImagePath!, fit: BoxFit.contain),
                 )
               : (_image != null)
                   ? ClipRRect(
                       borderRadius: BorderRadius.circular(28),
-                      child: Image.file(_image!, fit: BoxFit.cover),
+                      child: Image.file(_image!, fit: BoxFit.contain,),
                     )
                 : Column(
                   mainAxisAlignment: MainAxisAlignment.center,
@@ -300,8 +349,13 @@ class _ScannerPageState extends State<ScannerPage> {
   return Column(
     crossAxisAlignment: CrossAxisAlignment.start,
     children: [
-      TextField(
+        TextField(
         controller: _promptController,
+
+        onChanged: (value) {
+          setState(() {});
+        },
+
         maxLines: 4,
         decoration: InputDecoration(
           hintText:
@@ -335,7 +389,7 @@ class _ScannerPageState extends State<ScannerPage> {
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(20),
         gradient:
-            _image != null
+            (_image != null || _webImagePath != null)
                 ? const LinearGradient(
                   colors: [Color(0xFF1976D2), Color(0xFF42A5F5)],
                 )
@@ -418,10 +472,10 @@ class _ScannerPageState extends State<ScannerPage> {
             borderRadius: BorderRadius.circular(20),
             child: (kIsWeb && _webImagePath != null)
             ? Image.network(_webImagePath!,
-                height: 250, width: double.infinity, fit: BoxFit.cover)
+                height: 250, width: double.infinity, fit: BoxFit.contain)
             : (_image != null)
                 ? Image.file(_image!,
-                    height: 250, width: double.infinity, fit: BoxFit.cover)
+                    height: 250, width: double.infinity, fit: BoxFit.contain)
                 : const SizedBox(),
 
           ),
