@@ -2,7 +2,7 @@ import 'dart:io';
 //para ajustar y validar imagenes
 import 'dart:typed_data';
 import 'package:image/image.dart' as img;
-
+import 'package:flutter/services.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
@@ -22,7 +22,8 @@ class _ScannerPageState extends State<ScannerPage> {
   //  legacy - fallback por compatibilidad (no eliminar)
   String _selectedStyle = 'Corte de Verano';
   TextEditingController _promptController = TextEditingController();
-
+  Uint8List? _generatedImageBytes;
+  
   // Lista de estilos disponibles    anterior codigo comentado  para elegir la opcion de estilo 
   /*final List<Map<String, dynamic>> _estilos = [
     {
@@ -85,11 +86,9 @@ class _ScannerPageState extends State<ScannerPage> {
         final tempDir =
             Directory.systemTemp;
 
-        final timestamp =
-            DateTime.now().millisecondsSinceEpoch;
-
-        final pngFile =
-            File('${tempDir.path}/image_$timestamp.png');
+        final pngFile = File(
+        '${tempDir.path}/image_${DateTime.now().millisecondsSinceEpoch}.png',
+        );
 
         await pngFile.writeAsBytes(pngBytes);
 
@@ -119,30 +118,91 @@ class _ScannerPageState extends State<ScannerPage> {
 
      //
 
-  void _iniciarProcesoIA() {
-    if (_image == null && _webImagePath == null) return;
-      //Para ingresar por prompt
+    void _iniciarProcesoIA() async {
+      if (_image == null && _webImagePath == null) return;
+
+      // 👉 Prompt
       final estiloFinal = _promptController.text.isNotEmpty
-      ? _promptController.text
-      : _selectedStyle;
+          ? _promptController.text
+          : _selectedStyle;
+
       print("Estilo que se enviará a la IA: $estiloFinal");
 
-    setState(() {
-      _isAnalyzing = true;
-      _showResult = false;
-    });
+      setState(() {
+        _isAnalyzing = true;
+        _showResult = false;
+      });
 
-    // Simulación de conexión con el backend (Hugging Face / Roboflow)
-    Future.delayed(const Duration(seconds: 4), () {
-      if (mounted) {
+      try {
+        Uint8List? originalBytes;
+
+        // 🌐 WEB
+        if (kIsWeb && _webImagePath != null) {
+          final uri = Uri.parse(_webImagePath!);
+          final response = await NetworkAssetBundle(uri).load("");
+          originalBytes = response.buffer.asUint8List();
+        }
+
+        // 📱 MOBILE
+        else if (_image != null) {
+          originalBytes = await _image!.readAsBytes();
+        }
+
+        if (originalBytes == null) throw Exception("No image bytes");
+
+        img.Image? baseImage = img.decodeImage(originalBytes);
+        if (baseImage == null) throw Exception("Error decoding image");
+
+        final prompt = estiloFinal.toLowerCase();
+
+        // 🎨 FILTROS SEGÚN PROMPT
+        if (prompt.contains("verano")) {
+          baseImage =
+              img.adjustColor(baseImage, saturation: 1.3, brightness: 1.1);
+        } else if (prompt.contains("invierno")) {
+          baseImage =
+              img.adjustColor(baseImage, saturation: 0.7, brightness: 0.9);
+        } else if (prompt.contains("gala")) {
+          baseImage = img.sepia(baseImage);
+        }
+
+        // 👕 SIMULACIÓN DE ROPA (SIN ASSETS)
+      img.fillRect(
+        baseImage,
+        x1: 0,
+        y1: baseImage.height - 120,
+        x2: baseImage.width,
+        y2: baseImage.height,
+        color: img.ColorRgb8(
+          prompt.contains("verano") ? 255 : 0,
+          0,
+          prompt.contains("invierno") ? 255 : 0,
+        ),
+      );
+
+        // 🧾 CONVERTIR RESULTADO
+        final resultBytes = Uint8List.fromList(img.encodePng(baseImage));
+
         setState(() {
+          _generatedImageBytes = resultBytes;
           _isAnalyzing = false;
           _showResult = true;
         });
-      }
-    });
-  }
+      } catch (e) {
+        print("Error en IA local: $e");
 
+        setState(() {
+          _isAnalyzing = false;
+        });
+
+        setState(() {
+      _generatedImageBytes = null; // 👈 LIMPIA RESULTADO
+         });
+      }
+    }
+
+
+// revisar 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -349,13 +409,8 @@ class _ScannerPageState extends State<ScannerPage> {
   return Column(
     crossAxisAlignment: CrossAxisAlignment.start,
     children: [
-        TextField(
+      TextField(
         controller: _promptController,
-
-        onChanged: (value) {
-          setState(() {});
-        },
-
         maxLines: 4,
         decoration: InputDecoration(
           hintText:
@@ -389,7 +444,7 @@ class _ScannerPageState extends State<ScannerPage> {
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(20),
         gradient:
-            (_image != null || _webImagePath != null)
+            _image != null
                 ? const LinearGradient(
                   colors: [Color(0xFF1976D2), Color(0xFF42A5F5)],
                 )
@@ -445,92 +500,112 @@ class _ScannerPageState extends State<ScannerPage> {
     );
   }
 
-  Widget _buildResultSection() {
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(30),
-        border: Border.all(color: Colors.green.withOpacity(0.3), width: 2),
-      ),
+Widget _buildResultSection() {
+  return Container(
+    width: double.infinity,
+    padding: const EdgeInsets.all(20),
+    decoration: BoxDecoration(
+      color: Colors.white,
+      borderRadius: BorderRadius.circular(30),
+      border: Border.all(color: Colors.green.withOpacity(0.3), width: 2),
+    ),
+    child: Column(
+      children: [
+        const Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(Icons.check_circle_rounded, color: Colors.green),
+            SizedBox(width: 8),
+            Text(
+              "¡Estilo Generado!",
+              style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18),
+            ),
+          ],
+        ),
+        const SizedBox(height: 20),
+
+        // 👇 AQUÍ ESTÁ EL CAMBIO IMPORTANTE
+        ClipRRect(
+          borderRadius: BorderRadius.circular(20),
+          child: _generatedImageBytes != null
+              ? Image.memory(
+                  _generatedImageBytes!,
+                  height: 250,
+                  width: double.infinity,
+                  fit: BoxFit.contain,
+                )
+              : (kIsWeb && _webImagePath != null)
+                  ? Image.network(
+                      _webImagePath!,
+                      height: 250,
+                      width: double.infinity,
+                      fit: BoxFit.contain,
+                    )
+                  : (_image != null)
+                      ? Image.file(
+                          _image!,
+                          height: 250,
+                          width: double.infinity,
+                          fit: BoxFit.contain,
+                        )
+                      : const SizedBox(),
+        ),
+
+        const SizedBox(height: 16),
+
+        // 👇 TEXTO ACTUALIZADO (opcional pero recomendado)
+        const Text(
+          "Imagen generada localmente (modo offline sin IA real)",
+          textAlign: TextAlign.center,
+          style: TextStyle(
+            fontStyle: FontStyle.italic,
+            color: Colors.grey,
+            fontSize: 13,
+          ),
+        ),
+      ],
+    ),
+  );
+}
+
+void _showSourceOptions() {
+  showModalBottomSheet(
+    context: context,
+    shape: const RoundedRectangleBorder(
+      borderRadius: BorderRadius.vertical(top: Radius.circular(30)),
+    ),
+    builder: (context) => Container(
+      padding: const EdgeInsets.all(32),
       child: Column(
+        mainAxisSize: MainAxisSize.min,
         children: [
-          const Row(
-            mainAxisAlignment: MainAxisAlignment.center,
+          const Text(
+            "¿Desde dónde quieres la foto?",
+            style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+          ),
+          const SizedBox(height: 24),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceEvenly,
             children: [
-              Icon(Icons.check_circle_rounded, color: Colors.green),
-              SizedBox(width: 8),
-              Text(
-                "¡Estilo Generado!",
-                style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18),
+              _buildSourceButton(
+                Icons.camera_alt_rounded,
+                "Cámara",
+                ImageSource.camera,
+              ),
+              _buildSourceButton(
+                Icons.photo_library_rounded,
+                "Galería",
+                ImageSource.gallery,
               ),
             ],
           ),
-          const SizedBox(height: 20),
-          ClipRRect(
-            borderRadius: BorderRadius.circular(20),
-            child: (kIsWeb && _webImagePath != null)
-            ? Image.network(_webImagePath!,
-                height: 250, width: double.infinity, fit: BoxFit.contain)
-            : (_image != null)
-                ? Image.file(_image!,
-                    height: 250, width: double.infinity, fit: BoxFit.contain)
-                : const SizedBox(),
-
-          ),
-          const SizedBox(height: 16),
-          const Text(
-            "MOCK: Aquí aparecerá la imagen procesada por Stable Diffusion Inpainting.",
-            textAlign: TextAlign.center,
-            style: TextStyle(
-              fontStyle: FontStyle.italic,
-              color: Colors.grey,
-              fontSize: 13,
-            ),
-          ),
         ],
       ),
-    );
-  }
+    ),
+  );
+}
 
-  void _showSourceOptions() {
-    showModalBottomSheet(
-      context: context,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(30)),
-      ),
-      builder:
-          (context) => Container(
-            padding: const EdgeInsets.all(32),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                const Text(
-                  "¿Desde dónde quieres la foto?",
-                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
-                ),
-                const SizedBox(height: 24),
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                  children: [
-                    _buildSourceButton(
-                      Icons.camera_alt_rounded,
-                      "Cámara",
-                      ImageSource.camera,
-                    ),
-                    _buildSourceButton(
-                      Icons.photo_library_rounded,
-                      "Galería",
-                      ImageSource.gallery,
-                    ),
-                  ],
-                ),
-              ],
-            ),
-          ),
-    );
-  }
+
 
   Widget _buildSourceButton(IconData icon, String label, ImageSource source) {
     return Column(
