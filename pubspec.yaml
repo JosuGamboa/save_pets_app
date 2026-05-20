@@ -38,7 +38,7 @@ dependencies:
   web_socket_channel: ^3.0.3
   google_generative_ai: ^0.4.6 # <-- NUEVO: El cerebro de Gemini
   image_picker: ^1.2.1
-  
+  image: ^4.1.7
 
 dev_dependencies:
   flutter_test:
@@ -70,6 +70,7 @@ flutter:
   # assets:
   #   - images/a_dot_burr.jpeg
   #   - images/a_dot_ham.jpeg
+
   assets:
     - assets/images/cepilladoperro.jpg
     - assets/images/Cepillargato.jpg
@@ -84,6 +85,28 @@ flutter:
     - assets/images/chatbot.png
     - assets/images/recordatorio.png
     - assets/images/LOGO-FUNDACION-UNIFRANZ.png
+
+    - assets/images/pelota_azul.webp
+    - assets/images/pelota_rosa.webp
+
+    - assets/images/camisa_gris_oscuro.webp
+    - assets/images/camisa_gris.webp
+    - assets/images/camisa_guinda.webp
+
+    - assets/images/buzo_azul.webp.
+    - assets/images/buzo_gris_oscuro.webp
+    - assets/images/buzo_verde_militar.webp
+
+    - assets/images/impermeable_amarillo.jpg
+    - assets/images/impermeable_rojo.jpg
+    - assets/images/impermeable_verde.jpg
+
+    - assets/images/collar_azul.webp
+    - assets/images/collar_fucsia.webp
+    - assets/images/collar_amarillo.webp
+
+    - assets/images/corbata_negra.jpg
+    - assets/images/corbata_roja.jpg
 
   # An image asset can refer to one or more resolution-specific "variants", see
   # https://flutter.dev/to/resolution-aware-images
