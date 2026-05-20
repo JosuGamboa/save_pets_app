@@ -619,7 +619,8 @@ String _detectarTipoProducto(String nombre) {
                                 crossAxisCount: 2,
                                 crossAxisSpacing: 16,
                                 mainAxisSpacing: 16,
-                                childAspectRatio: 0.70,
+                                childAspectRatio:
+                                    0.55, // 🔥 Más alto para acomodar el nuevo botón
                               ),
                           itemCount: productosFiltrados.length,
                           itemBuilder:
@@ -1135,6 +1136,7 @@ Widget _buildProductoCard(
 
                         child: const Icon(Icons.auto_awesome),
                       ),
+                      side: BorderSide(color: Colors.orange.shade200),
                     ),
 
                     const SizedBox(width: 10),
@@ -1160,7 +1162,7 @@ Widget _buildProductoCard(
                         ),
                       ),
                     ),
-                  ],
+                  ),
                 ),
               ],
             ),
