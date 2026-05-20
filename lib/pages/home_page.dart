@@ -6,7 +6,7 @@ import 'pets_list_page.dart';
 import 'chatbot_page.dart';
 import 'service_search_page.dart';
 import 'reminder_page.dart';
-import 'scanner_page.dart'; // <-- ¡NUESTRA NUEVA PANTALLA!
+import 'scanner_page.dart';
 
 class HomePage extends StatelessWidget {
   const HomePage({super.key});
@@ -18,13 +18,13 @@ class HomePage extends StatelessWidget {
       body: SafeArea(
         child: SingleChildScrollView(
           physics: const BouncingScrollPhysics(),
-          child: Padding(
-            padding: const EdgeInsets.all(20.0),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                // 1. HEADER (Saludo y Logo)
-                Row(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              // --- 1. CABECERA PREMIUM (Hola + Perfil) ---
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 20, 20, 10),
+                child: Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
                     Column(
@@ -35,7 +35,7 @@ class HomePage extends StatelessWidget {
                           style: TextStyle(
                             fontSize: 16,
                             color: Colors.grey[600],
-                            fontWeight: FontWeight.w500,
+                            fontWeight: FontWeight.w600,
                           ),
                         ),
                         const SizedBox(height: 4),
@@ -45,6 +45,7 @@ class HomePage extends StatelessWidget {
                             fontSize: 24,
                             fontWeight: FontWeight.bold,
                             color: Color(0xFF1E293B),
+                            letterSpacing: -0.5,
                           ),
                         ),
                       ],
@@ -54,203 +55,347 @@ class HomePage extends StatelessWidget {
                       width: 50,
                       decoration: BoxDecoration(
                         color: Colors.white,
-                        borderRadius: BorderRadius.circular(12),
+                        borderRadius: BorderRadius.circular(16),
                         boxShadow: [
                           BoxShadow(
-                            color: Colors.black.withOpacity(0.05),
+                            color: Colors.black.withAlpha(10),
                             blurRadius: 10,
                             offset: const Offset(0, 4),
                           ),
                         ],
                       ),
                       child: ClipRRect(
-                        borderRadius: BorderRadius.circular(12),
+                        borderRadius: BorderRadius.circular(16),
                         child: Image.asset(
                           'assets/images/LOGO-FUNDACION-UNIFRANZ.png',
                           fit: BoxFit.contain,
+                          errorBuilder:
+                              (context, error, stackTrace) =>
+                                  const Icon(Icons.person, color: Colors.blue),
                         ),
                       ),
                     ),
                   ],
                 ),
+              ),
 
-                const SizedBox(height: 30),
-
-                // 2. BANNER PRINCIPAL
-                GestureDetector(
-                  onTap:
-                      () => Navigator.push(
-                        context,
-                        MaterialPageRoute(builder: (_) => ChatbotPage()),
+              // --- 2. BARRA DE BÚSQUEDA ---
+              Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 20,
+                  vertical: 10,
+                ),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(16),
+                    border: Border.all(color: Colors.grey.shade200),
+                    boxShadow: [
+                      BoxShadow(
+                        color: Colors.black.withAlpha(5),
+                        blurRadius: 8,
+                        offset: const Offset(0, 2),
                       ),
-                  child: Container(
-                    width: double.infinity,
-                    padding: const EdgeInsets.all(20),
-                    decoration: BoxDecoration(
-                      gradient: const LinearGradient(
-                        colors: [Color(0xFF1976D2), Color(0xFF4FC3F7)],
-                        begin: Alignment.topLeft,
-                        end: Alignment.bottomRight,
+                    ],
+                  ),
+                  child: TextField(
+                    decoration: InputDecoration(
+                      icon: Icon(
+                        Icons.search_rounded,
+                        color: Colors.grey.shade500,
                       ),
-                      borderRadius: BorderRadius.circular(24),
-                      boxShadow: [
-                        BoxShadow(
-                          color: const Color(0xFF1976D2).withOpacity(0.3),
-                          blurRadius: 15,
-                          offset: const Offset(0, 8),
-                        ),
-                      ],
-                    ),
-                    child: Row(
-                      children: [
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 10,
-                                  vertical: 4,
-                                ),
-                                decoration: BoxDecoration(
-                                  color: Colors.white.withOpacity(0.2),
-                                  borderRadius: BorderRadius.circular(20),
-                                ),
-                                child: const Text(
-                                  'IA Gemini Integrada',
-                                  style: TextStyle(
-                                    color: Colors.white,
-                                    fontSize: 12,
-                                    fontWeight: FontWeight.bold,
-                                  ),
-                                ),
-                              ),
-                              const SizedBox(height: 12),
-                              const Text(
-                                'Resuelve dudas de\ntu mascota 24/7',
-                                style: TextStyle(
-                                  color: Colors.white,
-                                  fontSize: 20,
-                                  fontWeight: FontWeight.bold,
-                                  height: 1.2,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                        const Icon(
-                          Icons.smart_toy_rounded,
-                          size: 80,
-                          color: Colors.white70,
-                        ),
-                      ],
+                      hintText: 'Buscar veterinarias, tips, razas...',
+                      hintStyle: TextStyle(
+                        color: Colors.grey.shade400,
+                        fontSize: 15,
+                      ),
+                      border: InputBorder.none,
                     ),
                   ),
                 ),
+              ),
 
-                const SizedBox(height: 30),
-
-                // 3. SECCIÓN DE ACCIONES RÁPIDAS
-                const Text(
-                  'Servicios Principales',
-                  style: TextStyle(
-                    fontSize: 18,
-                    fontWeight: FontWeight.bold,
-                    color: Color(0xFF1E293B),
+              // --- 3. MIS MASCOTAS (Acceso rápido horizontal) ---
+              Padding(
+                padding: const EdgeInsets.only(top: 10, bottom: 5),
+                child: SizedBox(
+                  height: 100,
+                  child: ListView(
+                    scrollDirection: Axis.horizontal,
+                    physics: const BouncingScrollPhysics(),
+                    padding: const EdgeInsets.symmetric(horizontal: 20),
+                    children: [
+                      // Botón para agregar nueva mascota
+                      _buildAddPetButton(context),
+                      const SizedBox(width: 16),
+                      // Mascotas simuladas para rellenar
+                      _buildPetAvatar('Max', Colors.orange, Icons.pets),
+                      const SizedBox(width: 16),
+                      _buildPetAvatar(
+                        'Luna',
+                        Colors.blueGrey,
+                        Icons.catching_pokemon,
+                      ),
+                    ],
                   ),
                 ),
-                const SizedBox(height: 16),
+              ),
 
-                // Grid estilo moderno
-                GridView.count(
-                  shrinkWrap: true,
-                  physics: const NeverScrollableScrollPhysics(),
-                  crossAxisCount: 2,
-                  crossAxisSpacing: 16,
-                  mainAxisSpacing: 16,
-                  childAspectRatio: 1.1,
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 20.0),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    // --- NUEVA TARJETA DEL ESCÁNER IA ---
-                    _buildModernCard(
-                      context,
-                      title: 'Escáner IA',
-                      subtitle: 'Prueba de Estilos',
-                      imagePath:
-                          'assets/images/escaner.png', // Ponle una imagen tuya después si quieres
-                      icon: Icons.camera_enhance_rounded,
-                      color: const Color(0xFF00ACC1), // Un color Cyan bonito
-                      page: const ScannerPage(),
+                    // --- 4. BANNER HERO (Chatbot Gemini) ---
+                    GestureDetector(
+                      onTap:
+                          () => Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                              builder: (_) => const ChatbotPage(),
+                            ),
+                          ),
+                      child: Container(
+                        width: double.infinity,
+                        margin: const EdgeInsets.symmetric(vertical: 20),
+                        padding: const EdgeInsets.all(20),
+                        decoration: BoxDecoration(
+                          gradient: const LinearGradient(
+                            colors: [Color(0xFF1976D2), Color(0xFF4FC3F7)],
+                            begin: Alignment.topLeft,
+                            end: Alignment.bottomRight,
+                          ),
+                          borderRadius: BorderRadius.circular(24),
+                          boxShadow: [
+                            BoxShadow(
+                              color: const Color(0xFF1976D2).withAlpha(80),
+                              blurRadius: 15,
+                              offset: const Offset(0, 8),
+                            ),
+                          ],
+                        ),
+                        child: Row(
+                          children: [
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 10,
+                                      vertical: 4,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color: Colors.white.withAlpha(50),
+                                      borderRadius: BorderRadius.circular(20),
+                                    ),
+                                    child: const Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        Icon(
+                                          Icons.auto_awesome,
+                                          color: Colors.white,
+                                          size: 14,
+                                        ),
+                                        SizedBox(width: 4),
+                                        Text(
+                                          'IA Gemini Integrada',
+                                          style: TextStyle(
+                                            color: Colors.white,
+                                            fontSize: 12,
+                                            fontWeight: FontWeight.bold,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                  const SizedBox(height: 12),
+                                  const Text(
+                                    'Resuelve dudas de\ntu mascota 24/7',
+                                    style: TextStyle(
+                                      color: Colors.white,
+                                      fontSize: 20,
+                                      fontWeight: FontWeight.bold,
+                                      height: 1.2,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            Container(
+                              padding: const EdgeInsets.all(12),
+                              decoration: BoxDecoration(
+                                color: Colors.white.withAlpha(30),
+                                shape: BoxShape.circle,
+                              ),
+                              child: const Icon(
+                                Icons.smart_toy_rounded,
+                                size: 50,
+                                color: Colors.white,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
                     ),
-                    _buildModernCard(
-                      context,
-                      title: 'Directorio',
-                      subtitle: 'Mapa y centros',
-                      imagePath: 'assets/images/mapa.png',
-                      icon: Icons.map_rounded,
-                      color: const Color(0xFFF57C00),
-                      page: const ServiceSearchPage(),
+
+                    // --- 5. CUADRÍCULA DE SERVICIOS (Perfecta 2x3) ---
+                    const Text(
+                      'Explorar Servicios',
+                      style: TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.bold,
+                        color: Color(0xFF1E293B),
+                      ),
                     ),
-                    _buildModernCard(
-                      context,
-                      title: 'Mis Mascotas',
-                      subtitle: 'Perfiles clínicos',
-                      imagePath: 'assets/images/mascotas.png',
-                      icon: Icons.pets_rounded,
-                      color: const Color(0xFF43A047),
-                      page: PetsListPage(),
+                    const SizedBox(height: 16),
+
+                    GridView.count(
+                      shrinkWrap: true,
+                      physics: const NeverScrollableScrollPhysics(),
+                      crossAxisCount: 2,
+                      crossAxisSpacing: 16,
+                      mainAxisSpacing: 16,
+                      childAspectRatio: 1.1,
+                      children: [
+                        _buildModernCard(
+                          context,
+                          title: 'Escáner IA',
+                          subtitle: 'Prueba de Estilos',
+                          icon: Icons.camera_enhance_rounded,
+                          color: const Color(0xFF00ACC1),
+                          page: const ScannerPage(),
+                        ),
+                        _buildModernCard(
+                          context,
+                          title: 'Cuidado',
+                          subtitle: 'Higiene y salud',
+                          icon: Icons.medical_services_rounded,
+                          color: const Color(0xFFE53935),
+                          page: const CarePage(),
+                        ),
+                        _buildModernCard(
+                          context,
+                          title: 'Directorio',
+                          subtitle: 'Mapa y centros',
+                          icon: Icons.map_rounded,
+                          color: const Color(0xFFF57C00),
+                          page: const ServiceSearchPage(),
+                        ),
+                        _buildModernCard(
+                          context,
+                          title: 'Nutrición',
+                          subtitle: 'Dietas y peso',
+                          icon: Icons.restaurant_rounded,
+                          color: const Color(0xFFFDD835),
+                          page: const NutritionPage(),
+                        ),
+                        _buildModernCard(
+                          context,
+                          title: 'Recordatorios',
+                          subtitle: 'Vacunas y citas',
+                          icon: Icons.edit_calendar_rounded,
+                          color: const Color(0xFF8E24AA),
+                          page: const ReminderPage(),
+                        ),
+                        _buildModernCard(
+                          context,
+                          title: 'Directorio Mascotas',
+                          subtitle: 'Perfiles clínicos',
+                          icon: Icons.folder_shared_rounded,
+                          color: const Color(0xFF43A047),
+                          page: const PetsListPage(),
+                        ),
+                      ],
                     ),
-                    _buildModernCard(
-                      context,
-                      title: 'Recordatorios',
-                      subtitle: 'Vacunas y citas',
-                      imagePath: 'assets/images/recordatorio.png',
-                      icon: Icons.edit_calendar_rounded,
-                      color: const Color(0xFF8E24AA),
-                      page: ReminderPage(),
-                    ),
-                    _buildModernCard(
-                      context,
-                      title: 'Registrar',
-                      subtitle: 'Nueva mascota',
-                      imagePath: 'assets/images/registro.png',
-                      icon: Icons.add_circle_outline_rounded,
-                      color: const Color(0xFF1E88E5),
-                      page: RegisterPetPage(),
-                    ),
-                    _buildModernCard(
-                      context,
-                      title: 'Cuidado',
-                      subtitle: 'Higiene y salud',
-                      imagePath: 'assets/images/cuidado.png',
-                      icon: Icons.medical_services_rounded,
-                      color: const Color(0xFFE53935),
-                      page: CarePage(),
-                    ),
-                    _buildModernCard(
-                      context,
-                      title: 'Nutrición',
-                      subtitle: 'Dietas y peso',
-                      imagePath: 'assets/images/nutricion.png',
-                      icon: Icons.restaurant_rounded,
-                      color: const Color(0xFFFDD835),
-                      page: NutritionPage(),
-                    ),
+                    const SizedBox(height: 30), // Espacio final
                   ],
                 ),
-              ],
-            ),
+              ),
+            ],
           ),
         ),
       ),
     );
   }
 
-  // WIDGET REUTILIZABLE PARA LAS TARJETAS
+  // --- WIDGETS AUXILIARES ---
+
+  Widget _buildAddPetButton(BuildContext context) {
+    return GestureDetector(
+      onTap:
+          () => Navigator.push(
+            context,
+            MaterialPageRoute(builder: (_) => const RegisterPetPage()),
+          ),
+      child: Column(
+        children: [
+          Container(
+            height: 65,
+            width: 65,
+            decoration: BoxDecoration(
+              color: Colors.white,
+              shape: BoxShape.circle,
+              border: Border.all(
+                color: Colors.blue.shade200,
+                width: 2,
+                strokeAlign: BorderSide.strokeAlignOutside,
+              ),
+              boxShadow: [
+                BoxShadow(
+                  color: Colors.blue.withAlpha(30),
+                  blurRadius: 8,
+                  offset: const Offset(0, 4),
+                ),
+              ],
+            ),
+            child: const Icon(Icons.add_rounded, color: Colors.blue, size: 32),
+          ),
+          const SizedBox(height: 8),
+          const Text(
+            'Añadir',
+            style: TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.bold,
+              color: Colors.blue,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildPetAvatar(String name, Color color, IconData icon) {
+    return Column(
+      children: [
+        Container(
+          height: 65,
+          width: 65,
+          decoration: BoxDecoration(
+            color: color.withAlpha(20),
+            shape: BoxShape.circle,
+            border: Border.all(color: color.withAlpha(50), width: 1),
+          ),
+          child: Icon(icon, color: color, size: 30),
+        ),
+        const SizedBox(height: 8),
+        Text(
+          name,
+          style: TextStyle(
+            fontSize: 12,
+            fontWeight: FontWeight.w600,
+            color: Colors.grey.shade700,
+          ),
+        ),
+      ],
+    );
+  }
+
   Widget _buildModernCard(
     BuildContext context, {
     required String title,
     required String subtitle,
-    required String imagePath,
     required IconData icon,
     required Color color,
     required Widget page,
@@ -265,7 +410,9 @@ class HomePage extends StatelessWidget {
           borderRadius: BorderRadius.circular(20),
           boxShadow: [
             BoxShadow(
-              color: Colors.black.withOpacity(0.04),
+              color: Colors.black.withAlpha(
+                10,
+              ), // Usando withAlpha en lugar de withOpacity para ser moderno
               blurRadius: 10,
               offset: const Offset(0, 4),
             ),
@@ -280,7 +427,7 @@ class HomePage extends StatelessWidget {
               Container(
                 padding: const EdgeInsets.all(10),
                 decoration: BoxDecoration(
-                  color: color.withOpacity(0.1),
+                  color: color.withAlpha(25),
                   shape: BoxShape.circle,
                 ),
                 child: Icon(icon, color: color, size: 28),
@@ -289,10 +436,12 @@ class HomePage extends StatelessWidget {
               Text(
                 title,
                 style: const TextStyle(
-                  fontSize: 16,
+                  fontSize: 15,
                   fontWeight: FontWeight.bold,
                   color: Color(0xFF1E293B),
                 ),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
               ),
               const SizedBox(height: 4),
               Text(
@@ -302,6 +451,8 @@ class HomePage extends StatelessWidget {
                   color: Colors.grey[500],
                   fontWeight: FontWeight.w500,
                 ),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
               ),
             ],
           ),
