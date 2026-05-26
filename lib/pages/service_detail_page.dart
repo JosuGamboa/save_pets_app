@@ -127,37 +127,50 @@ final Map<String, List<Map<String, dynamic>>> ropaPorProducto = {
 };
 //
 //Para detectar los objetos 
-String _detectarTipoProducto(String nombre) {
+String _detectarTipoProducto(
+    String nombre) {
 
-  final texto = nombre.toLowerCase();
+  final texto =
+      nombre.toLowerCase();
 
+  // CAMISAS
   if (texto.contains('camisa')) {
     return 'Camisa';
   }
 
+  // BUZOS
   if (texto.contains('buzo')) {
     return 'Buzo';
   }
 
-  if (texto.contains('impermeable')) {
+  // IMPERMEABLES
+  if (texto.contains('impermeable') ||
+      texto.contains('chubasquero')) {
+
     return 'Impermeable';
   }
 
+  // COLLARES
   if (texto.contains('collar')) {
     return 'Collar';
   }
 
+  // CORBATAS
   if (texto.contains('corbata')) {
     return 'Corbata';
   }
 
-  if (texto.contains('pelota')) {
+  // PELOTAS / JUGUETES
+  if (texto.contains('pelota') ||
+      texto.contains('mordedor')) {
+
     return 'Pelota';
   }
 
+  // DEFAULT
   return 'Camisa';
-}
 
+}
 
 //
 // Para selecionar por color de ropa
@@ -198,14 +211,35 @@ String _detectarTipoProducto(String nombre) {
     ];
   }
 
-  List<String> _obtenerTallasProducto(String nombre) {
+List<String> _obtenerTallasProducto(
+    String nombre) {
 
-    if (nombre.toLowerCase().contains('abrigo')) {
-      return ['S', 'M', 'L'];
-    }
+  final nombreLower =
+      nombre.toLowerCase();
 
-    return ['XS', 'S', 'M', 'L', 'XL'];
+  // ❌ SIN TALLAS PARA JUGUETES
+
+  if (nombreLower.contains('pelota') ||
+      nombreLower.contains('mordedor') ||
+      nombreLower.contains('juguete')) {
+
+    return [];
+
   }
+
+  // ✅ TALLAS PARA ABRIGOS
+
+  if (nombreLower.contains('abrigo')) {
+
+    return ['S', 'M', 'L'];
+
+  }
+
+  // ✅ TALLAS PARA ROPA
+
+  return ['XS', 'S', 'M', 'L', 'XL'];
+
+}
 
   String _obtenerTagProducto(String nombre) {
 
@@ -1496,7 +1530,7 @@ Widget _buildProductoCard(
       child: Column(
         children: [
           CircleAvatar(
-            radius: 35,
+            radius: 400,
             backgroundColor: color.withAlpha(20),
             child: Icon(icono, size: 32, color: color),
           ),
