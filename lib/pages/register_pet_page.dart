@@ -122,55 +122,7 @@ class _RegisterPetPageState extends State<RegisterPetPage> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              // --- SECCIÓN DUEÑO ---
-              const Text(
-                'Datos del Dueño',
-                style: TextStyle(
-                  fontSize: 18,
-                  fontWeight: FontWeight.bold,
-                  color: Color(0xFF1976D2),
-                ),
-              ),
-              const SizedBox(height: 10),
-
-              TextFormField(
-                decoration: InputDecoration(
-                  labelText: 'Tu Nombre Completo',
-                  prefixIcon: const Icon(Icons.person_outline),
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  filled: true,
-                  fillColor: Colors.white,
-                ),
-                validator:
-                    (value) => value!.isEmpty ? 'Ingresa tu nombre' : null,
-                onSaved: (value) => nombreDueno = value!,
-              ),
-              const SizedBox(height: 12),
-              TextFormField(
-                decoration: InputDecoration(
-                  labelText: 'Tu Correo Electrónico',
-                  prefixIcon: const Icon(Icons.email_outlined),
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  filled: true,
-                  fillColor: Colors.white,
-                ),
-                keyboardType: TextInputType.emailAddress,
-                validator:
-                    (value) =>
-                        value!.isEmpty || !value.contains('@')
-                            ? 'Ingresa un correo válido'
-                            : null,
-                onSaved: (value) => correoDueno = value!,
-              ),
-
-              const SizedBox(height: 24),
-              const Divider(),
-              const SizedBox(height: 10),
-
+ 
               // --- SECCIÓN MASCOTA ---
               const Text(
                 'Datos de la Mascota',

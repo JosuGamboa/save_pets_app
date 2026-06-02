@@ -39,6 +39,8 @@ dependencies:
   google_generative_ai: ^0.4.6 # <-- NUEVO: El cerebro de Gemini
   image_picker: ^1.2.1
   image: ^4.1.7
+  postgres: ^2.6.3
+
 
 dev_dependencies:
   flutter_test:
