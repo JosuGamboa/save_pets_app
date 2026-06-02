@@ -5,10 +5,12 @@ import 'home_page.dart';
 import 'service_search_page.dart';
 import 'pets_list_page.dart';
 import 'chatbot_page.dart';
-import 'scanner_page.dart'; // <-- Importamos la nueva página
+import 'scanner_page.dart';
 
 class MainNavigation extends StatefulWidget {
-  const MainNavigation({super.key});
+  final String userName; // 👈 recibimos el nombre del usuario logeado
+
+  const MainNavigation({super.key, required this.userName});
 
   @override
   State<MainNavigation> createState() => _MainNavigationState();
@@ -17,17 +19,17 @@ class MainNavigation extends StatefulWidget {
 class _MainNavigationState extends State<MainNavigation> {
   int _currentIndex = 0;
 
-  // Lista de pantallas rotativas
-  final List<Widget> _pages = [
-    const HomePage(),
-    const ServiceSearchPage(),
-    const ScannerPage(), // <-- NUESTRA PANTALLA EN EL CENTRO (Índice 2)
-    PetsListPage(),
-    ChatbotPage(),
-  ];
-
   @override
   Widget build(BuildContext context) {
+    // 👇 ahora pasamos el userName a HomePage
+    final List<Widget> _pages = [
+      HomePage(userName: widget.userName),
+      const ServiceSearchPage(),
+      const ScannerPage(),
+      PetsListPage(),
+      ChatbotPage(),
+    ];
+
     return Scaffold(
       body: _pages[_currentIndex],
       bottomNavigationBar: NavigationBar(
@@ -50,13 +52,9 @@ class _MainNavigationState extends State<MainNavigation> {
             selectedIcon: Icon(Icons.map, color: Color(0xFF1976D2)),
             label: 'Mapa',
           ),
-          // --- NUEVA PESTAÑA CENTRAL PARA EL ESCÁNER ---
           NavigationDestination(
             icon: Icon(Icons.camera_enhance_outlined),
-            selectedIcon: Icon(
-              Icons.camera_enhance_rounded,
-              color: Color(0xFF1976D2),
-            ),
+            selectedIcon: Icon(Icons.camera_enhance_rounded, color: Color(0xFF1976D2)),
             label: 'Escáner',
           ),
           NavigationDestination(

@@ -17,6 +17,248 @@ class ServiceDetailPage extends StatefulWidget {
 }
 
 class _ServiceDetailPageState extends State<ServiceDetailPage> {
+//
+//mapa de imagenes
+final Map<String, List<Map<String, dynamic>>> ropaPorProducto = {
+
+  /// CAMISAS
+  'Camisa': [
+
+    {
+      'color': Colors.grey,
+      'imagen': 'assets/images/camisa_gris_oscuro.webp',
+    },
+
+    {
+      'color': Colors.grey,
+      'imagen': 'assets/images/camisa_gris.webp',
+    },
+
+    {
+      'color': Colors.red,
+      'imagen': 'assets/images/camisa_guinda.webp',
+    },
+  ],
+
+  /// BUZOS
+  'Buzo': [
+
+    {
+      'color': Colors.blue,
+      'imagen': 'assets/images/buzo_azul.webp',
+    },
+
+    {
+      'color': Colors.black,
+      'imagen': 'assets/images/buzo_gris_oscuro.webp',
+    },
+
+    {
+      'color': Colors.green,
+      'imagen': 'assets/images/buzo_verde_militar.webp',
+    },
+  ],
+
+  /// IMPERMEABLES
+  'Impermeable': [
+
+    {
+      'color': Colors.yellow,
+      'imagen': 'assets/images/impermeable_amarillo.jpg',
+    },
+
+    {
+      'color': Colors.red,
+      'imagen': 'assets/images/impermeable_rojo.jpg',
+    },
+
+    {
+      'color': Colors.green,
+      'imagen': 'assets/images/impermeable_verde.jpg',
+    },
+  ],
+
+  /// COLLARES
+  'Collar': [
+
+    {
+      'color': Colors.blue,
+      'imagen': 'assets/images/collar_azul.webp',
+    },
+
+    {
+      'color': Colors.pink,
+      'imagen': 'assets/images/collar_fucsia.webp',
+    },
+
+    {
+      'color': Colors.yellow,
+      'imagen': 'assets/images/collar_amarillo.webp',
+    },
+  ],
+
+  /// CORBATAS
+  'Corbata': [
+
+    {
+      'color': Colors.black,
+      'imagen': 'assets/images/corbata_negra.jpg',
+    },
+
+    {
+      'color': Colors.red,
+      'imagen': 'assets/images/corbata_roja.jpg',
+    },
+  ],
+
+  /// PELOTAS
+  'Pelota': [
+
+    {
+      'color': Colors.blue,
+      'imagen': 'assets/images/pelota_azul.webp',
+    },
+
+    {
+      'color': Colors.pink,
+      'imagen': 'assets/images/pelota_rosa.webp',
+    },
+  ],
+};
+//
+//Para detectar los objetos 
+String _detectarTipoProducto(
+    String nombre) {
+
+  final texto =
+      nombre.toLowerCase();
+
+  // CAMISAS
+  if (texto.contains('camisa')) {
+    return 'Camisa';
+  }
+
+  // BUZOS
+  if (texto.contains('buzo')) {
+    return 'Buzo';
+  }
+
+  // IMPERMEABLES
+  if (texto.contains('impermeable') ||
+      texto.contains('chubasquero')) {
+
+    return 'Impermeable';
+  }
+
+  // COLLARES
+  if (texto.contains('collar')) {
+    return 'Collar';
+  }
+
+  // CORBATAS
+  if (texto.contains('corbata')) {
+    return 'Corbata';
+  }
+
+  // PELOTAS / JUGUETES
+  if (texto.contains('pelota') ||
+      texto.contains('mordedor')) {
+
+    return 'Pelota';
+  }
+
+  // DEFAULT
+  return 'Camisa';
+
+}
+
+//
+// Para selecionar por color de ropa
+    List<Color> _obtenerColoresProducto(String nombre) {
+
+    if (nombre.toLowerCase().contains('polera')) {
+      return [
+        Colors.red,
+        Colors.blue,
+        Colors.black,
+        Colors.orange,
+        Colors.pink,
+      ];
+    }
+
+    if (nombre.toLowerCase().contains('abrigo')) {
+      return [
+        Colors.blue,
+        Colors.red,
+        Colors.green,
+        Colors.purple,
+      ];
+    }
+
+    if (nombre.toLowerCase().contains('vestido')) {
+      return [
+        Colors.pink,
+        Colors.purple,
+        Colors.red,
+        Colors.black,
+      ];
+    }
+
+    return [
+      Colors.teal,
+      Colors.orange,
+      Colors.black,
+    ];
+  }
+
+List<String> _obtenerTallasProducto(
+    String nombre) {
+
+  final nombreLower =
+      nombre.toLowerCase();
+
+  // ❌ SIN TALLAS PARA JUGUETES
+
+  if (nombreLower.contains('pelota') ||
+      nombreLower.contains('mordedor') ||
+      nombreLower.contains('juguete')) {
+
+    return [];
+
+  }
+
+  // ✅ TALLAS PARA ABRIGOS
+
+  if (nombreLower.contains('abrigo')) {
+
+    return ['S', 'M', 'L'];
+
+  }
+
+  // ✅ TALLAS PARA ROPA
+
+  return ['XS', 'S', 'M', 'L', 'XL'];
+
+}
+
+  String _obtenerTagProducto(String nombre) {
+
+    if (nombre.toLowerCase().contains('abrigo')) {
+      return 'POPULAR';
+    }
+
+    if (nombre.toLowerCase().contains('vestido')) {
+      return 'NEW';
+    }
+
+    return 'TREND';
+  }
+
+
+//
+//
+
+  // --- VARIABLES PARA EL SISTEMA DE RESEÑAS ---
   int _currentRating = 0;
   final TextEditingController _commentController = TextEditingController();
   late double _displayRating;
@@ -411,15 +653,14 @@ class _ServiceDetailPageState extends State<ServiceDetailPage> {
                                 crossAxisCount: 2,
                                 crossAxisSpacing: 16,
                                 mainAxisSpacing: 16,
-                                childAspectRatio:
-                                    0.55, // 🔥 Más alto para acomodar el nuevo botón
+                                childAspectRatio: 0.70,
                               ),
                           itemCount: productosFiltrados.length,
                           itemBuilder:
                               (context, index) => _buildProductoCard(
                                 productosFiltrados[index],
                                 context,
-                                mainColor,
+                                
                               ),
                         ),
                   ],
@@ -644,126 +885,314 @@ class _ServiceDetailPageState extends State<ServiceDetailPage> {
     );
   }
 
-  // --- 🔥 WIDGET DE TARJETA DE PRODUCTO (NUEVO DISEÑO UI/UX) ---
-  Widget _buildProductoCard(
-    Map<String, dynamic> producto,
-    BuildContext context,
-    Color mainColor,
-  ) {
-    return Container(
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(20),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withAlpha(10),
-            blurRadius: 10,
-            offset: const Offset(0, 4),
-          ),
+  // --- WIDGET DE TARJETA DE PRODUCTO CON DOS BOTONES ---
+Widget _buildProductoCard(
+  Map<String, dynamic> producto,
+  BuildContext context,
+) {
+
+  ValueNotifier<int> colorSeleccionado = ValueNotifier(0);
+  ValueNotifier<int> tallaSeleccionada = ValueNotifier(2);
+
+  final tipo =
+      _detectarTipoProducto(producto['nombre']);
+
+  final variantes =
+      ropaPorProducto[tipo]!;
+
+  final colores = variantes
+      .map<Color>((e) => e['color'] as Color)
+      .toList();
+
+  final tallas =
+      _obtenerTallasProducto(producto['nombre']);
+
+  final tag =
+      _obtenerTagProducto(producto['nombre']);
+
+  return Container(
+    decoration: BoxDecoration(
+      borderRadius: BorderRadius.circular(28),
+
+      gradient: LinearGradient(
+        colors: [
+          Colors.white,
+          colores[0].withAlpha(15),
         ],
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          // Área de la imagen (Más grande y limpia)
-          Expanded(
-            child: Container(
-              width: double.infinity,
-              decoration: BoxDecoration(
-                color: Colors.grey.shade100,
-                borderRadius: const BorderRadius.vertical(
-                  top: Radius.circular(20),
-                ),
-              ),
-              child: Stack(
-                alignment: Alignment.center,
-                children: [
-                  Icon(
-                    producto['imagen'],
-                    size: 50,
-                    color: Colors.grey.shade400,
-                  ),
-                  // Botón flotante del carrito
-                  Positioned(
-                    top: 8,
-                    right: 8,
-                    child: GestureDetector(
-                      onTap:
-                          () =>
-                              _agregarAlCarrito(producto['precio'].toDouble()),
-                      child: Container(
-                        padding: const EdgeInsets.all(8),
-                        decoration: BoxDecoration(
-                          color: Colors.white,
-                          shape: BoxShape.circle,
-                          boxShadow: [
-                            BoxShadow(
-                              color: Colors.black.withAlpha(20),
-                              blurRadius: 4,
-                            ),
-                          ],
-                        ),
-                        child: Icon(
-                          Icons.add_shopping_cart,
-                          size: 20,
-                          color: mainColor,
-                        ),
+
+      boxShadow: [
+        BoxShadow(
+          color: colores[0].withAlpha(40),
+          blurRadius: 18,
+          offset: const Offset(0, 10),
+        ),
+      ],
+    ),
+
+    child: ClipRRect(
+      borderRadius: BorderRadius.circular(28),
+
+      child: Material(
+        color: Colors.transparent,
+
+        child: InkWell(
+          onTap: () {},
+
+          child: Padding(
+            padding: const EdgeInsets.all(14),
+
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+
+              children: [
+
+                /// TAG
+                Align(
+                  alignment: Alignment.topRight,
+
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 5,
+                    ),
+
+                    decoration: BoxDecoration(
+                      color: Colors.deepPurple,
+                      borderRadius: BorderRadius.circular(20),
+                    ),
+
+                    child: Text(
+                      tag,
+
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontWeight: FontWeight.bold,
+                        fontSize: 10,
                       ),
                     ),
                   ),
-                ],
-              ),
-            ),
-          ),
+                ),
 
-          // Información del producto y Botón IA
-          Padding(
-            padding: const EdgeInsets.all(12.0),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
+                /// PRODUCTO
+                Expanded(
+                  child: Center(
+                    child: ValueListenableBuilder(
+                      valueListenable: colorSeleccionado,
+
+                      builder: (context, value, child) {
+                              final tipo =
+                                  _detectarTipoProducto(producto['nombre']);
+
+                              final variantes =
+                                  ropaPorProducto[tipo]!;
+
+                              final imagenActual =
+                                  variantes[value]['imagen'];
+                            return AnimatedContainer(
+                          duration: const Duration(milliseconds: 300),
+
+                          width: 110,
+                          height: 110,
+
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            color: colores[value].withAlpha(30),
+                          ),
+
+
+//
+      child: Padding(
+        padding: const EdgeInsets.all(12),
+
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(20),
+
+        child: Image.asset(
+          imagenActual,
+          width: 350,
+          height: 350,
+          fit: BoxFit.contain,
+        ),
+        ),
+      ),
+//
+
+                        );
+                      },
+                    ),
+                  ),
+                ),
+
+                const SizedBox(height: 10),
+
+                /// NOMBRE
                 Text(
                   producto['nombre'],
-                  style: const TextStyle(
-                    fontWeight: FontWeight.bold,
-                    fontSize: 14,
-                    color: Color(0xFF1E293B),
-                  ),
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
+
+                  style: const TextStyle(
+                    fontWeight: FontWeight.bold,
+                    fontSize: 15,
+                    color: Color(0xFF1E293B),
+                  ),
                 ),
-                const SizedBox(height: 4),
+
+                const SizedBox(height: 6),
+
+                /// PRECIO
                 Text(
                   'Bs ${producto['precio']}',
+
                   style: const TextStyle(
                     color: Colors.green,
                     fontWeight: FontWeight.bold,
-                    fontSize: 16,
+                    fontSize: 18,
                   ),
                 ),
+
                 const SizedBox(height: 12),
 
-                // 🔥 NUEVO BOTÓN IA (Muy intuitivo)
-                SizedBox(
-                  width: double.infinity,
-                  height: 36,
-                  child: ElevatedButton.icon(
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: Colors.orange.shade50,
-                      foregroundColor: Colors.orange.shade800,
-                      elevation: 0,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(10),
+                /// COLORES
+                Row(
+                  children: List.generate(colores.length, (index) {
+
+                    return ValueListenableBuilder(
+                      valueListenable: colorSeleccionado,
+
+                      builder: (context, value, child) {
+
+                        final selected = value == index;
+
+                        return GestureDetector(
+                          onTap: () {
+                            colorSeleccionado.value = index;
+                          },
+
+                          child: AnimatedContainer(
+                            duration: const Duration(milliseconds: 250),
+
+                            margin: const EdgeInsets.only(right: 8),
+
+                            width: selected ? 26 : 20,
+                            height: selected ? 26 : 20,
+
+                            decoration: BoxDecoration(
+                              color: colores[index],
+                              shape: BoxShape.circle,
+
+                              border: Border.all(
+                                color: selected
+                                    ? Colors.black
+                                    : Colors.transparent,
+                                width: 2,
+                              ),
+                            ),
+                          ),
+                        );
+                      },
+                    );
+                  }),
+                ),
+
+                const SizedBox(height: 14),
+
+                /// TALLAS
+                Row(
+                  children: List.generate(tallas.length, (index) {
+
+                    return ValueListenableBuilder(
+                      valueListenable: tallaSeleccionada,
+
+                      builder: (context, value, child) {
+
+                        final selected = value == index;
+
+                        return GestureDetector(
+                          onTap: () {
+                            tallaSeleccionada.value = index;
+                          },
+
+                          child: AnimatedContainer(
+                            duration: const Duration(milliseconds: 250),
+
+                            margin: const EdgeInsets.only(right: 6),
+
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 10,
+                              vertical: 6,
+                            ),
+
+                            decoration: BoxDecoration(
+                              color: selected
+                                  ? Colors.deepPurple
+                                  : Colors.grey.shade200,
+
+                              borderRadius: BorderRadius.circular(10),
+                            ),
+
+                            child: Text(
+                              tallas[index],
+
+                              style: TextStyle(
+                                color: selected
+                                    ? Colors.white
+                                    : Colors.black,
+
+                                fontWeight: FontWeight.bold,
+                                fontSize: 12,
+                              ),
+                            ),
+                          ),
+                        );
+                      },
+                    );
+                  }),
+                ),
+
+                const SizedBox(height: 16),
+
+                /// BOTONES
+                Row(
+                  children: [
+
+                    Expanded(
+                      child: ElevatedButton(
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: Colors.orange,
+                          foregroundColor: Colors.white,
+                        ),
+
+                        onPressed: () =>
+                            _abrirProbadorVirtual(context, producto),
+
+                        child: const Icon(Icons.auto_awesome),
                       ),
                       side: BorderSide(color: Colors.orange.shade200),
                     ),
-                    onPressed: () => _abrirProbadorVirtual(context, producto),
-                    icon: const Icon(Icons.auto_awesome, size: 16),
-                    label: const Text(
-                      'Probar IA',
-                      style: TextStyle(
-                        fontWeight: FontWeight.bold,
-                        fontSize: 13,
+
+                    const SizedBox(width: 10),
+
+                    Expanded(
+                      flex: 2,
+
+                      child: ElevatedButton.icon(
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: const Color(0xFF1E293B),
+                          foregroundColor: Colors.white,
+                        ),
+
+                        onPressed: () =>
+                            _agregarAlCarrito(
+                              producto['precio'].toDouble(),
+                            ),
+
+                        icon: const Icon(Icons.shopping_bag_outlined),
+
+                        label: const Text(
+                          'Agregar',
+                        ),
                       ),
                     ),
                   ),
@@ -771,10 +1200,16 @@ class _ServiceDetailPageState extends State<ServiceDetailPage> {
               ],
             ),
           ),
-        ],
+        ),
       ),
-    );
-  }
+    ),
+  );
+}
+
+//
+//
+//
+
 
   // --- MAPA EMERGENTE (Sin cambios lógicos) ---
   void _showMap(BuildContext context, Color color) {
@@ -1096,7 +1531,7 @@ class _ServiceDetailPageState extends State<ServiceDetailPage> {
       child: Column(
         children: [
           CircleAvatar(
-            radius: 35,
+            radius: 400,
             backgroundColor: color.withAlpha(20),
             child: Icon(icono, size: 32, color: color),
           ),
