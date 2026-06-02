@@ -1169,6 +1169,7 @@ Widget _buildProductoCard(
 
                         child: const Icon(Icons.auto_awesome),
                       ),
+                      side: BorderSide(color: Colors.orange.shade200),
                     ),
 
                     const SizedBox(width: 10),
@@ -1194,7 +1195,7 @@ Widget _buildProductoCard(
                         ),
                       ),
                     ),
-                  ],
+                  ),
                 ),
               ],
             ),
