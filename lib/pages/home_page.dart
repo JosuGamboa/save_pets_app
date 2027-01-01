@@ -269,8 +269,8 @@ class HomePage extends StatelessWidget {
                         ),
                         _buildModernCard(
                           context,
-                          title: 'Cuidado',
-                          subtitle: 'Higiene y salud',
+                          title: 'Adopcion',
+                          subtitle: 'Solicita la mascota que desea adoptar',
                           icon: Icons.medical_services_rounded,
                           color: const Color(0xFFE53935),
                           page: const CarePage(),
