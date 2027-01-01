@@ -1,11 +1,17 @@
+import 'dart:io';
 import 'dart:convert';
 import 'dart:typed_data';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart' show rootBundle;
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:web_socket_channel/web_socket_channel.dart';
 import 'package:http/http.dart' as http;
+import 'package:flutter/foundation.dart' show kIsWeb;
+
+import 'package:save_pets/services/gemini_http_service.dart';
+import 'package:image_gallery_saver/image_gallery_saver.dart';
 
 class ServiceDetailPage extends StatefulWidget {
   final Map<String, dynamic> service;
@@ -17,6 +23,69 @@ class ServiceDetailPage extends StatefulWidget {
 }
 
 class _ServiceDetailPageState extends State<ServiceDetailPage> {
+  // mapa de imagenes
+  final Map<String, List<Map<String, dynamic>>> ropaPorProducto = {
+    'Camisa': [
+      {'color': Colors.grey, 'imagen': 'assets/images/camisa_gris_oscuro.webp'},
+      {'color': Colors.grey, 'imagen': 'assets/images/camisa_gris.webp'},
+      {'color': Colors.red, 'imagen': 'assets/images/camisa_guinda.webp'},
+    ],
+    'Buzo': [
+      {'color': Colors.blue, 'imagen': 'assets/images/buzo_azul.webp'},
+      {'color': Colors.black, 'imagen': 'assets/images/buzo_gris_oscuro.webp'},
+      {
+        'color': Colors.green,
+        'imagen': 'assets/images/buzo_verde_militar.webp',
+      },
+    ],
+    'Impermeable': [
+      {
+        'color': Colors.yellow,
+        'imagen': 'assets/images/impermeable_amarillo.jpg',
+      },
+      {'color': Colors.red, 'imagen': 'assets/images/impermeable_rojo.jpg'},
+      {'color': Colors.green, 'imagen': 'assets/images/impermeable_verde.jpg'},
+    ],
+    'Collar': [
+      {'color': Colors.blue, 'imagen': 'assets/images/collar_azul.webp'},
+      {'color': Colors.pink, 'imagen': 'assets/images/collar_fucsia.webp'},
+      {'color': Colors.yellow, 'imagen': 'assets/images/collar_amarillo.webp'},
+    ],
+    'Corbata': [
+      {'color': Colors.black, 'imagen': 'assets/images/corbata_negra.jpg'},
+      {'color': Colors.red, 'imagen': 'assets/images/corbata_roja.jpg'},
+    ],
+    'Pelota': [
+      {'color': Colors.blue, 'imagen': 'assets/images/pelota_azul.webp'},
+      {'color': Colors.pink, 'imagen': 'assets/images/pelota_rosa.webp'},
+    ],
+  };
+
+  String _detectarTipoProducto(String nombre) {
+    final texto = nombre.toLowerCase();
+    if (texto.contains('camisa')) return 'Camisa';
+    if (texto.contains('buzo')) return 'Buzo';
+    if (texto.contains('impermeable')) return 'Impermeable';
+    if (texto.contains('collar')) return 'Collar';
+    if (texto.contains('corbata')) return 'Corbata';
+    if (texto.contains('pelota')) return 'Pelota';
+    return 'Camisa';
+  }
+
+  List<String> _obtenerTallasProducto(String nombre) {
+    if (nombre.toLowerCase().contains('abrigo')) {
+      return ['S', 'M', 'L'];
+    }
+    return ['XS', 'S', 'M', 'L', 'XL'];
+  }
+
+  String _obtenerTagProducto(String nombre) {
+    if (nombre.toLowerCase().contains('abrigo')) return 'POPULAR';
+    if (nombre.toLowerCase().contains('vestido')) return 'NEW';
+    return 'TREND';
+  }
+
+  // --- VARIABLES ---
   int _currentRating = 0;
   final TextEditingController _commentController = TextEditingController();
   late double _displayRating;
@@ -35,12 +104,10 @@ class _ServiceDetailPageState extends State<ServiceDetailPage> {
   void initState() {
     super.initState();
     _displayRating = (widget.service['rating'] as num).toDouble();
-
     _productosLocal = List<Map<String, dynamic>>.from(
       widget.service['productos'] ?? [],
     );
 
-    // 🔌 CONECTAMOS AL WEBSOCKET
     _channel = WebSocketChannel.connect(
       Uri.parse('ws://192.168.0.8:8000/ws/productos'),
     );
@@ -134,7 +201,7 @@ class _ServiceDetailPageState extends State<ServiceDetailPage> {
                 .toList();
 
     return Scaffold(
-      backgroundColor: const Color(0xFFF8FAFC), // Fondo más limpio
+      backgroundColor: const Color(0xFFF8FAFC),
       appBar: AppBar(
         title: const Text(
           'Detalles',
@@ -159,7 +226,7 @@ class _ServiceDetailPageState extends State<ServiceDetailPage> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // --- 1. CABECERA PREMIUM DE LA VETERINARIA/TIENDA ---
+            // --- 1. CABECERA PREMIUM ---
             Container(
               width: double.infinity,
               margin: const EdgeInsets.all(16),
@@ -282,7 +349,6 @@ class _ServiceDetailPageState extends State<ServiceDetailPage> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    // 🔥 BANNER INTUITIVO DEL PROBADOR VIRTUAL
                     Container(
                       width: double.infinity,
                       padding: const EdgeInsets.all(16),
@@ -326,7 +392,6 @@ class _ServiceDetailPageState extends State<ServiceDetailPage> {
                       ),
                     ),
                     const SizedBox(height: 24),
-
                     const Text(
                       'Ropa y Accesorios',
                       style: TextStyle(
@@ -337,7 +402,6 @@ class _ServiceDetailPageState extends State<ServiceDetailPage> {
                     ),
                     const SizedBox(height: 16),
 
-                    // MENU DE CATEGORÍAS
                     SizedBox(
                       height: 40,
                       child: ListView.builder(
@@ -391,7 +455,6 @@ class _ServiceDetailPageState extends State<ServiceDetailPage> {
                     ),
                     const SizedBox(height: 20),
 
-                    // CUADRÍCULA DE PRODUCTOS REDISEÑADA
                     productosFiltrados.isEmpty
                         ? const Center(
                           child: Padding(
@@ -411,23 +474,20 @@ class _ServiceDetailPageState extends State<ServiceDetailPage> {
                                 crossAxisCount: 2,
                                 crossAxisSpacing: 16,
                                 mainAxisSpacing: 16,
-                                childAspectRatio:
-                                    0.55, // 🔥 Más alto para acomodar el nuevo botón
+                                childAspectRatio: 0.45,
                               ),
                           itemCount: productosFiltrados.length,
                           itemBuilder:
                               (context, index) => _buildProductoCard(
                                 productosFiltrados[index],
                                 context,
-                                mainColor,
                               ),
                         ),
                   ],
                 ),
               ),
 
-            // --- 3. SECCIÓN DE RESEÑAS Y OPINIONES ---
-            // (El resto del código de reseñas se mantiene igual, pero con márgenes limpios)
+            // --- 3. SECCIÓN DE RESEÑAS ---
             const SizedBox(height: 16),
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 20.0),
@@ -644,139 +704,248 @@ class _ServiceDetailPageState extends State<ServiceDetailPage> {
     );
   }
 
-  // --- 🔥 WIDGET DE TARJETA DE PRODUCTO (NUEVO DISEÑO UI/UX) ---
   Widget _buildProductoCard(
     Map<String, dynamic> producto,
     BuildContext context,
-    Color mainColor,
   ) {
+    ValueNotifier<int> colorSeleccionado = ValueNotifier(0);
+    ValueNotifier<int> tallaSeleccionada = ValueNotifier(2);
+
+    final tipo = _detectarTipoProducto(producto['nombre']);
+    final variantes = ropaPorProducto[tipo]!;
+    final colores = variantes.map<Color>((e) => e['color'] as Color).toList();
+    final tallas = _obtenerTallasProducto(producto['nombre']);
+    final tag = _obtenerTagProducto(producto['nombre']);
+
     return Container(
       decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(20),
+        borderRadius: BorderRadius.circular(28),
+        gradient: LinearGradient(
+          colors: [Colors.white, colores[0].withAlpha(15)],
+        ),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withAlpha(10),
-            blurRadius: 10,
-            offset: const Offset(0, 4),
+            color: colores[0].withAlpha(40),
+            blurRadius: 18,
+            offset: const Offset(0, 10),
           ),
         ],
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          // Área de la imagen (Más grande y limpia)
-          Expanded(
-            child: Container(
-              width: double.infinity,
-              decoration: BoxDecoration(
-                color: Colors.grey.shade100,
-                borderRadius: const BorderRadius.vertical(
-                  top: Radius.circular(20),
-                ),
-              ),
-              child: Stack(
-                alignment: Alignment.center,
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(28),
+        child: Material(
+          color: Colors.transparent,
+          child: InkWell(
+            onTap: () {},
+            child: Padding(
+              padding: const EdgeInsets.all(14),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Icon(
-                    producto['imagen'],
-                    size: 50,
-                    color: Colors.grey.shade400,
-                  ),
-                  // Botón flotante del carrito
-                  Positioned(
-                    top: 8,
-                    right: 8,
-                    child: GestureDetector(
-                      onTap:
-                          () =>
-                              _agregarAlCarrito(producto['precio'].toDouble()),
-                      child: Container(
-                        padding: const EdgeInsets.all(8),
-                        decoration: BoxDecoration(
+                  Align(
+                    alignment: Alignment.topRight,
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 5,
+                      ),
+                      decoration: BoxDecoration(
+                        color: Colors.deepPurple,
+                        borderRadius: BorderRadius.circular(20),
+                      ),
+                      child: Text(
+                        tag,
+                        style: const TextStyle(
                           color: Colors.white,
-                          shape: BoxShape.circle,
-                          boxShadow: [
-                            BoxShadow(
-                              color: Colors.black.withAlpha(20),
-                              blurRadius: 4,
-                            ),
-                          ],
-                        ),
-                        child: Icon(
-                          Icons.add_shopping_cart,
-                          size: 20,
-                          color: mainColor,
+                          fontWeight: FontWeight.bold,
+                          fontSize: 10,
                         ),
                       ),
                     ),
+                  ),
+                  Expanded(
+                    child: Center(
+                      child: ValueListenableBuilder(
+                        valueListenable: colorSeleccionado,
+                        builder: (context, value, child) {
+                          final imagenActual = variantes[value]['imagen'];
+                          return AnimatedContainer(
+                            duration: const Duration(milliseconds: 300),
+                            width: 110,
+                            height: 110,
+                            decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                              color: colores[value].withAlpha(30),
+                            ),
+                            child: Padding(
+                              padding: const EdgeInsets.all(12),
+                              child: ClipRRect(
+                                borderRadius: BorderRadius.circular(20),
+                                child: Image.asset(
+                                  imagenActual,
+                                  fit: BoxFit.contain,
+                                ),
+                              ),
+                            ),
+                          );
+                        },
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  Text(
+                    producto['nombre'],
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontWeight: FontWeight.bold,
+                      fontSize: 15,
+                      color: Color(0xFF1E293B),
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    'Bs ${producto['precio']}',
+                    style: const TextStyle(
+                      color: Colors.green,
+                      fontWeight: FontWeight.bold,
+                      fontSize: 18,
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+
+                  // 🔥 CORRECCIÓN DEL OVERFLOW: Envolver colores en SingleChildScrollView
+                  SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
+                    physics: const BouncingScrollPhysics(),
+                    child: Row(
+                      children: List.generate(colores.length, (index) {
+                        return ValueListenableBuilder(
+                          valueListenable: colorSeleccionado,
+                          builder: (context, value, child) {
+                            final selected = value == index;
+                            return GestureDetector(
+                              onTap: () => colorSeleccionado.value = index,
+                              child: AnimatedContainer(
+                                duration: const Duration(milliseconds: 250),
+                                margin: const EdgeInsets.only(right: 8),
+                                width: selected ? 26 : 20,
+                                height: selected ? 26 : 20,
+                                decoration: BoxDecoration(
+                                  color: colores[index],
+                                  shape: BoxShape.circle,
+                                  border: Border.all(
+                                    color:
+                                        selected
+                                            ? Colors.black
+                                            : Colors.transparent,
+                                    width: 2,
+                                  ),
+                                ),
+                              ),
+                            );
+                          },
+                        );
+                      }),
+                    ),
+                  ),
+
+                  const SizedBox(height: 14),
+
+                  // 🔥 CORRECCIÓN DEL OVERFLOW: Envolver tallas en SingleChildScrollView
+                  SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
+                    physics: const BouncingScrollPhysics(),
+                    child: Row(
+                      children: List.generate(tallas.length, (index) {
+                        return ValueListenableBuilder(
+                          valueListenable: tallaSeleccionada,
+                          builder: (context, value, child) {
+                            final selected = value == index;
+                            return GestureDetector(
+                              onTap: () => tallaSeleccionada.value = index,
+                              child: AnimatedContainer(
+                                duration: const Duration(milliseconds: 250),
+                                margin: const EdgeInsets.only(right: 6),
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 10,
+                                  vertical: 6,
+                                ),
+                                decoration: BoxDecoration(
+                                  color:
+                                      selected
+                                          ? Colors.deepPurple
+                                          : Colors.grey.shade200,
+                                  borderRadius: BorderRadius.circular(10),
+                                ),
+                                child: Text(
+                                  tallas[index],
+                                  style: TextStyle(
+                                    color:
+                                        selected ? Colors.white : Colors.black,
+                                    fontWeight: FontWeight.bold,
+                                    fontSize: 12,
+                                  ),
+                                ),
+                              ),
+                            );
+                          },
+                        );
+                      }),
+                    ),
+                  ),
+
+                  const SizedBox(height: 16),
+                  ValueListenableBuilder(
+                    valueListenable: colorSeleccionado,
+                    builder: (context, colorIndex, child) {
+                      return Row(
+                        children: [
+                          Expanded(
+                            child: ElevatedButton(
+                              style: ElevatedButton.styleFrom(
+                                backgroundColor: Colors.orange,
+                                foregroundColor: Colors.white,
+                              ),
+                              onPressed:
+                                  () => _abrirProbadorVirtual(
+                                    context,
+                                    producto,
+                                    colorIndex,
+                                    variantes,
+                                  ),
+                              child: const Icon(Icons.auto_awesome),
+                            ),
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            flex: 2,
+                            child: ElevatedButton.icon(
+                              style: ElevatedButton.styleFrom(
+                                backgroundColor: const Color(0xFF1E293B),
+                                foregroundColor: Colors.white,
+                              ),
+                              onPressed:
+                                  () => _agregarAlCarrito(
+                                    producto['precio'].toDouble(),
+                                  ),
+                              icon: const Icon(Icons.shopping_bag_outlined),
+                              label: const Text('Agregar'),
+                            ),
+                          ),
+                        ],
+                      );
+                    },
                   ),
                 ],
               ),
             ),
           ),
-
-          // Información del producto y Botón IA
-          Padding(
-            padding: const EdgeInsets.all(12.0),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  producto['nombre'],
-                  style: const TextStyle(
-                    fontWeight: FontWeight.bold,
-                    fontSize: 14,
-                    color: Color(0xFF1E293B),
-                  ),
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  'Bs ${producto['precio']}',
-                  style: const TextStyle(
-                    color: Colors.green,
-                    fontWeight: FontWeight.bold,
-                    fontSize: 16,
-                  ),
-                ),
-                const SizedBox(height: 12),
-
-                // 🔥 NUEVO BOTÓN IA (Muy intuitivo)
-                SizedBox(
-                  width: double.infinity,
-                  height: 36,
-                  child: ElevatedButton.icon(
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: Colors.orange.shade50,
-                      foregroundColor: Colors.orange.shade800,
-                      elevation: 0,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(10),
-                      ),
-                      side: BorderSide(color: Colors.orange.shade200),
-                    ),
-                    onPressed: () => _abrirProbadorVirtual(context, producto),
-                    icon: const Icon(Icons.auto_awesome, size: 16),
-                    label: const Text(
-                      'Probar IA',
-                      style: TextStyle(
-                        fontWeight: FontWeight.bold,
-                        fontSize: 13,
-                      ),
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
+        ),
       ),
     );
   }
 
-  // --- MAPA EMERGENTE (Sin cambios lógicos) ---
   void _showMap(BuildContext context, Color color) {
     final lat = widget.service['latitude'];
     final lng = widget.service['longitude'];
@@ -856,10 +1025,11 @@ class _ServiceDetailPageState extends State<ServiceDetailPage> {
     );
   }
 
-  // --- LÓGICA DE LA CÁMARA Y CONEXIÓN IA (BOTTOM SHEET) ---
   void _abrirProbadorVirtual(
     BuildContext context,
     Map<String, dynamic> producto,
+    int indiceInicial,
+    List<Map<String, dynamic>> variantes,
   ) {
     showModalBottomSheet(
       context: context,
@@ -906,7 +1076,7 @@ class _ServiceDetailPageState extends State<ServiceDetailPage> {
               ),
               const SizedBox(height: 12),
               Text(
-                'Sube una foto clara y de frente de tu mascota para ver cómo le queda el artículo: "${producto['nombre']}"',
+                'Sube una foto clara y de frente de tu mascota para probarle:\n"${producto['nombre']}"',
                 style: TextStyle(
                   color: Colors.grey[700],
                   fontSize: 15,
@@ -929,10 +1099,13 @@ class _ServiceDetailPageState extends State<ServiceDetailPage> {
                           imageQuality: 80,
                         );
                         if (photo != null)
-                          _enviarAInteligenciaArtificial(photo, producto);
-                      } catch (e) {
-                        debugPrint("Error: $e");
-                      }
+                          _enviarAInteligenciaArtificial(
+                            photo,
+                            producto,
+                            indiceInicial,
+                            variantes,
+                          );
+                      } catch (e) {}
                     },
                   ),
                   _buildOpcionFoto(
@@ -947,10 +1120,13 @@ class _ServiceDetailPageState extends State<ServiceDetailPage> {
                           imageQuality: 80,
                         );
                         if (image != null)
-                          _enviarAInteligenciaArtificial(image, producto);
-                      } catch (e) {
-                        debugPrint("Error: $e");
-                      }
+                          _enviarAInteligenciaArtificial(
+                            image,
+                            producto,
+                            indiceInicial,
+                            variantes,
+                          );
+                      } catch (e) {}
                     },
                   ),
                 ],
@@ -967,6 +1143,8 @@ class _ServiceDetailPageState extends State<ServiceDetailPage> {
   Future<void> _enviarAInteligenciaArtificial(
     XFile imagenFile,
     Map<String, dynamic> producto,
+    int indiceInicial,
+    List<Map<String, dynamic>> variantes,
   ) async {
     showDialog(
       context: context,
@@ -979,7 +1157,7 @@ class _ServiceDetailPageState extends State<ServiceDetailPage> {
               CircularProgressIndicator(color: Colors.orange),
               SizedBox(height: 16),
               Text(
-                "La IA está analizando la foto y probando la prenda... 🪄\n\nPor favor espera.",
+                "La IA está analizando a tu mascota y aplicándole la ropa... 🪄\n\nPor favor espera.",
                 textAlign: TextAlign.center,
               ),
             ],
@@ -989,102 +1167,352 @@ class _ServiceDetailPageState extends State<ServiceDetailPage> {
     );
 
     try {
-      var uri = Uri.parse('http://192.168.0.8:8000/api/v1/editar-mascota');
-      var request = http.MultipartRequest('POST', uri);
-      request.fields['prompt'] = 'put a ${producto['nombre']} on the pet';
-      request.files.add(
-        await http.MultipartFile.fromPath('imagen', imagenFile.path),
-      );
-
-      var response = await request.send().timeout(
-        const Duration(seconds: 45),
-        onTimeout:
-            () =>
-                throw Exception(
-                  "El servidor de IA está tardando demasiado. Intenta de nuevo.",
-                ),
-      );
-
-      var responseData = await response.stream.bytesToString();
-      if (mounted) Navigator.pop(context);
-
-      if (response.statusCode == 200) {
-        var jsonResponse = jsonDecode(responseData);
-        Uint8List imageBytes = base64Decode(jsonResponse['image_base64']);
-        if (mounted) _mostrarResultadoIA(imageBytes, producto['nombre']);
+      Uint8List petBytes;
+      if (kIsWeb) {
+        petBytes = await imagenFile.readAsBytes();
       } else {
-        var errorData = jsonDecode(responseData);
-        throw Exception(errorData['detail'] ?? "Error desconocido");
+        petBytes = await File(imagenFile.path).readAsBytes();
+      }
+
+      String assetPath = variantes[indiceInicial]['imagen'];
+      ByteData assetData = await rootBundle.load(assetPath);
+      Uint8List ropaBytes = assetData.buffer.asUint8List();
+      String extension = assetPath.split('.').last;
+
+      final resultadoBase64 = await GeminiHttpService.generateVirtualTryOn(
+        nombreProducto: producto['nombre'],
+        petImageBytes: petBytes,
+        prendaImageBytes: ropaBytes,
+        prendaExtension: extension,
+      );
+
+      if (mounted) Navigator.pop(context); // Cierra el loading
+
+      if (resultadoBase64 != null) {
+        Uint8List imageFinalBytes = base64Decode(resultadoBase64);
+        if (mounted) {
+          // ABRIMOS EL DIALOG INTERACTIVO
+          _mostrarResultadoInteractivo(
+            imageFinalBytes,
+            petBytes,
+            producto,
+            variantes,
+            indiceInicial,
+          );
+        }
+      } else {
+        // 🔥 AQUÍ MANEJAMOS EL RECHAZO DEL CLASIFICADOR
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text(
+                '⚠️ Imagen no válida. Asegúrate de subir la foto de un PERRO o GATO.',
+              ),
+              backgroundColor: Colors.redAccent,
+              duration: Duration(seconds: 4),
+            ),
+          );
+        }
       }
     } catch (e) {
       if (mounted) Navigator.pop(context);
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Error: $e'),
-            backgroundColor: Colors.red,
-            duration: const Duration(seconds: 4),
-          ),
+          SnackBar(content: Text('Error: $e'), backgroundColor: Colors.red),
         );
       }
     }
   }
 
-  // --- PANTALLA RESULTADO IA ---
-  void _mostrarResultadoIA(Uint8List imagenBytes, String nombreProducto) {
+  // --- EL NUEVO DIALOG MÁGICO CON CACHÉ Y DESCARGA ---
+  void _mostrarResultadoInteractivo(
+    Uint8List initialImageBytes,
+    Uint8List originalPetBytes,
+    Map<String, dynamic> producto,
+    List<Map<String, dynamic>> variantes,
+    int indiceInicial,
+  ) {
     showDialog(
       context: context,
-      builder: (BuildContext context) {
-        return Dialog(
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(20),
-          ),
-          clipBehavior: Clip.antiAlias,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Container(
-                padding: const EdgeInsets.symmetric(vertical: 16),
-                color: Colors.orange,
-                width: double.infinity,
-                child: const Text(
-                  '¡Magia Completada! ✨',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                    color: Colors.white,
-                    fontWeight: FontWeight.bold,
-                    fontSize: 18,
+      barrierDismissible: false,
+      builder: (BuildContext dialogContext) {
+        // Variables locales para el estado de ESTA ventana
+        Uint8List currentImageBytes = initialImageBytes;
+        int currentIndex = indiceInicial;
+        bool isGeneratingNew = false;
+        bool isDownloading = false; // 🔥 NUEVO: Para el botón de descarga
+
+        // EL CACHÉ (Memoria temporal de imágenes)
+        Map<int, Uint8List> imagenesGeneradas = {
+          indiceInicial: initialImageBytes,
+        };
+
+        return StatefulBuilder(
+          builder: (context, setStateDialog) {
+            return Dialog(
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(20),
+              ),
+              clipBehavior: Clip.antiAlias,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Container(
+                    padding: const EdgeInsets.symmetric(vertical: 16),
+                    color: Colors.orange,
+                    width: double.infinity,
+                    child: const Text(
+                      '¡Magia Completada! ✨',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        color: Colors.white,
+                        fontWeight: FontWeight.bold,
+                        fontSize: 18,
+                      ),
+                    ),
                   ),
-                ),
-              ),
-              Image.memory(imagenBytes, fit: BoxFit.contain),
-              Padding(
-                padding: const EdgeInsets.all(16.0),
-                child: Text(
-                  'Así se vería con:\n$nombreProducto',
-                  textAlign: TextAlign.center,
-                  style: const TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.bold,
-                    color: Color(0xFF1E293B),
+
+                  // ÁREA DE LA IMAGEN (Con efecto de carga)
+                  Stack(
+                    alignment: Alignment.center,
+                    children: [
+                      Image.memory(
+                        currentImageBytes,
+                        fit: BoxFit.contain,
+                        height: 300,
+                        width: double.infinity,
+                      ),
+                      if (isGeneratingNew)
+                        Container(
+                          height: 300,
+                          width: double.infinity,
+                          color: Colors.white.withAlpha(180),
+                          child: const Column(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              CircularProgressIndicator(color: Colors.orange),
+                              SizedBox(height: 12),
+                              Text(
+                                "Generando nuevo color...",
+                                style: TextStyle(fontWeight: FontWeight.bold),
+                              ),
+                            ],
+                          ),
+                        ),
+                    ],
                   ),
-                ),
+
+                  Padding(
+                    padding: const EdgeInsets.all(16.0),
+                    child: Column(
+                      children: [
+                        Text(
+                          'Así se vería con:\n${producto['nombre']}',
+                          textAlign: TextAlign.center,
+                          style: const TextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.bold,
+                            color: Color(0xFF1E293B),
+                          ),
+                        ),
+                        const SizedBox(height: 16),
+
+                        // LOS BOTONES DE COLORES DENTRO DEL DIALOG
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: List.generate(variantes.length, (index) {
+                            final color = variantes[index]['color'] as Color;
+                            final selected = currentIndex == index;
+
+                            return GestureDetector(
+                              onTap: () async {
+                                if (selected || isGeneratingNew) return;
+
+                                // Si está en caché, la mostramos al instante
+                                if (imagenesGeneradas.containsKey(index)) {
+                                  setStateDialog(() {
+                                    currentIndex = index;
+                                    currentImageBytes =
+                                        imagenesGeneradas[index]!;
+                                  });
+                                  return;
+                                }
+
+                                // Si no está en caché, la generamos
+                                setStateDialog(() {
+                                  currentIndex = index;
+                                  isGeneratingNew = true;
+                                });
+
+                                try {
+                                  String newAssetPath =
+                                      variantes[index]['imagen'];
+                                  ByteData assetData = await rootBundle.load(
+                                    newAssetPath,
+                                  );
+                                  Uint8List newRopaBytes =
+                                      assetData.buffer.asUint8List();
+                                  String extension =
+                                      newAssetPath.split('.').last;
+
+                                  final newBase64 =
+                                      await GeminiHttpService.generateVirtualTryOn(
+                                        nombreProducto: producto['nombre'],
+                                        petImageBytes: originalPetBytes,
+                                        prendaImageBytes: newRopaBytes,
+                                        prendaExtension: extension,
+                                      );
+
+                                  if (newBase64 != null) {
+                                    final nuevaImagen = base64Decode(newBase64);
+                                    setStateDialog(() {
+                                      currentImageBytes = nuevaImagen;
+                                      imagenesGeneradas[index] = nuevaImagen;
+                                      isGeneratingNew = false;
+                                    });
+                                  } else {
+                                    throw Exception("Error de IA");
+                                  }
+                                } catch (e) {
+                                  setStateDialog(() => isGeneratingNew = false);
+                                  ScaffoldMessenger.of(context).showSnackBar(
+                                    const SnackBar(
+                                      content: Text('Error al cambiar color'),
+                                      backgroundColor: Colors.red,
+                                    ),
+                                  );
+                                }
+                              },
+                              child: AnimatedContainer(
+                                duration: const Duration(milliseconds: 250),
+                                margin: const EdgeInsets.symmetric(
+                                  horizontal: 6,
+                                ),
+                                width: selected ? 32 : 24,
+                                height: selected ? 32 : 24,
+                                decoration: BoxDecoration(
+                                  color: color,
+                                  shape: BoxShape.circle,
+                                  border: Border.all(
+                                    color:
+                                        selected
+                                            ? Colors.black
+                                            : Colors.transparent,
+                                    width: 2,
+                                  ),
+                                ),
+                              ),
+                            );
+                          }),
+                        ),
+                      ],
+                    ),
+                  ),
+
+                  // 🔥 NUEVO: BOTONERA DE DESCARGA Y CERRAR
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 12.0),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                      children: [
+                        // BOTÓN DE DESCARGA
+                        TextButton.icon(
+                          onPressed:
+                              isDownloading
+                                  ? null
+                                  : () async {
+                                    setStateDialog(() => isDownloading = true);
+                                    try {
+                                      // Guardamos en galería
+                                      final result =
+                                          await ImageGallerySaver.saveImage(
+                                            currentImageBytes,
+                                            quality: 100,
+                                            name:
+                                                "Mascota_${DateTime.now().millisecondsSinceEpoch}",
+                                          );
+
+                                      // Verificamos si fue exitoso
+                                      if (result != null &&
+                                          result['isSuccess'] == true) {
+                                        ScaffoldMessenger.of(
+                                          context,
+                                        ).showSnackBar(
+                                          const SnackBar(
+                                            content: Text(
+                                              '¡Guardado en la galería! 📸',
+                                            ),
+                                            backgroundColor: Colors.green,
+                                          ),
+                                        );
+                                      } else {
+                                        throw Exception("Error al guardar");
+                                      }
+                                    } catch (e) {
+                                      ScaffoldMessenger.of(
+                                        context,
+                                      ).showSnackBar(
+                                        const SnackBar(
+                                          content: Text(
+                                            'No se pudo guardar la imagen.',
+                                          ),
+                                          backgroundColor: Colors.red,
+                                        ),
+                                      );
+                                    } finally {
+                                      setStateDialog(
+                                        () => isDownloading = false,
+                                      );
+                                    }
+                                  },
+                          icon:
+                              isDownloading
+                                  ? const SizedBox(
+                                    width: 20,
+                                    height: 20,
+                                    child: CircularProgressIndicator(
+                                      strokeWidth: 2,
+                                      color: Colors.green,
+                                    ),
+                                  )
+                                  : const Icon(
+                                    Icons.download_rounded,
+                                    color: Colors.green,
+                                  ),
+                          label: Text(
+                            isDownloading ? 'Guardando...' : 'Descargar',
+                            style: const TextStyle(
+                              color: Colors.green,
+                              fontSize: 16,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                        ),
+
+                        // BOTÓN CERRAR
+                        TextButton(
+                          onPressed: () => Navigator.pop(context),
+                          child: const Text(
+                            '¡Me encanta!',
+                            style: TextStyle(
+                              fontSize: 16,
+                              color: Colors.blue,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
               ),
-              TextButton(
-                onPressed: () => Navigator.pop(context),
-                child: const Text(
-                  '¡Me encanta!',
-                  style: TextStyle(fontSize: 18, color: Colors.blue),
-                ),
-              ),
-            ],
-          ),
+            );
+          },
         );
       },
     );
   }
 
-  // Helper para botones del BottomSheet
   Widget _buildOpcionFoto({
     required IconData icono,
     required String texto,

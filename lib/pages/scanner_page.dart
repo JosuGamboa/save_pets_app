@@ -79,7 +79,7 @@ class _ScannerPageState extends State<ScannerPage> {
         imageBytes = await _image!.readAsBytes();
       }
 
-      // Llamamos a nuestro nuevo puente de 2 pasos
+      // Llamamos a nuestro puente (que ahora tiene el filtro de animal)
       final resultadoBase64 = await GeminiHttpService.generatePetStyleImage(
         promptUsuario: estiloFinal,
         imageBytes: imageBytes,
@@ -87,9 +87,23 @@ class _ScannerPageState extends State<ScannerPage> {
 
       if (mounted) {
         setState(() {
-          _resultadoIA = resultadoBase64;
           _isAnalyzing = false;
-          _showResult = true;
+
+          if (resultadoBase64 != null) {
+            _resultadoIA = resultadoBase64;
+            _showResult = true;
+          } else {
+            // 🔥 AQUÍ MANEJAMOS EL RECHAZO (Si no es perro o hay error)
+            ScaffoldMessenger.of(context).showSnackBar(
+              const SnackBar(
+                content: Text(
+                  '⚠️ No se pudo generar el look. Asegúrate de que la foto sea de un PERRO.',
+                ),
+                backgroundColor: Colors.redAccent,
+                duration: Duration(seconds: 4),
+              ),
+            );
+          }
         });
       }
     } catch (e) {
@@ -97,6 +111,9 @@ class _ScannerPageState extends State<ScannerPage> {
         setState(() {
           _isAnalyzing = false;
         });
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Error: $e'), backgroundColor: Colors.red),
+        );
       }
       print("Error con Gemini: $e");
     }
@@ -327,7 +344,7 @@ class _ScannerPageState extends State<ScannerPage> {
             ),
           ),
           const Text(
-            "Creando un modelo único para tu mascota",
+            "Analizando la foto y creando un modelo único",
             style: TextStyle(color: Colors.grey, fontSize: 12),
           ),
         ],
@@ -375,8 +392,11 @@ class _ScannerPageState extends State<ScannerPage> {
               padding: const EdgeInsets.all(16),
               alignment: Alignment.center,
               child: const Text(
-                "Error: No se pudo generar la imagen. Verifica tu conexión o saldo.",
-                style: TextStyle(color: Colors.redAccent),
+                "Error: No se pudo generar la imagen. Asegúrate de subir la foto de un PERRO.",
+                style: TextStyle(
+                  color: Colors.redAccent,
+                  fontWeight: FontWeight.bold,
+                ),
                 textAlign: TextAlign.center,
               ),
             ),
